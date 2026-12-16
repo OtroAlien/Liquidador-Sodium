@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Clientes{% endblock %}
+{% block content %}
+<div class="row"><h1>Clientes</h1><div class="spacer"></div><a class="btn primary" href="/clientes/nuevo">Nuevo cliente</a></div>
+<div class="panel">
+  <table>
+    <thead><tr><th>Empresa</th><th>CUIT</th><th>Sistema de liquidación</th><th class="num">Empleados activos</th><th>Drive</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for c in clients %}
+      <tr class="{{ '' if c.active else 'inactive' }}">
+        <td><a href="/clientes/{{ c.id }}">{{ c.name }}</a></td>
+        <td>{{ c.cuit }}</td>
+        <td>{{ c.payroll_system or '—' }}</td>
+        <td class="num">{{ emp_counts.get(c.id, 0) }}</td>
+        <td>{% if c.drive_folder_url %}<a href="{{ c.drive_folder_url }}" target="_blank" rel="noopener">Carpeta</a>{% else %}—{% endif %}</td>
+        <td>{{ 'Activo' if c.active else 'Inactivo' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">No hay clientes cargados.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

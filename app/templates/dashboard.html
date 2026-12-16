@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Panel{% endblock %}
+{% block content %}
+<div class="row">
+  <h1>Panel de liquidaciones · {{ MESES[month] }} {{ year }}</h1>
+  <div class="spacer"></div>
+  <form method="get" class="form-row">
+    <select name="mes">{% for m in range(1, 13) %}<option value="{{ m }}" {{ 'selected' if m == month }}>{{ MESES[m] }}</option>{% endfor %}</select>
+    <input name="anio" type="number" value="{{ year }}" style="width:90px">
+    <button>Ver</button>
+  </form>
+</div>
+
+<div class="cards">
+  <div class="card"><div class="n">{{ total_clients }}</div><div class="l">Empresas activas</div></div>
+  <div class="card"><div class="n">{{ counter['sin_periodo'] + counter['pendiente'] }}</div><div class="l">Sin iniciar</div></div>
+  <div class="card"><div class="n">{{ counter['en_proceso'] + counter['esperando_documento'] }}</div><div class="l">En proceso / esperando documentos</div></div>
+  <div class="card"><div class="n">{{ counter['requiere_intervencion'] }}</div><div class="l">Pendientes de aprobación</div></div>
+  <div class="card"><div class="n" style="color:var(--err)">{{ counter['con_errores'] }}</div><div class="l">Con errores</div></div>
+  <div class="card"><div class="n" style="color:var(--ok)">{{ counter['finalizada'] }}</div><div class="l">Finalizadas</div></div>
+</div>
+
+<div class="panel">
+  <div class="row">
+    <h2>Empresas</h2>
+    <div class="spacer"></div>
+    {% if counter['sin_periodo'] %}
+    <form method="post" action="/periodos/crear-mes" class="inline">
+      <input type="hidden" name="anio" value="{{ year }}"><input type="hidden" name="mes" value="{{ month }}">
+      <button class="primary">Abrir {{ '%02d'|format(month) }}/{{ year }} para {{ counter['sin_periodo'] }} empresa(s)</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if not rows %}
+  <p class="muted">Todavía no hay empresas. <a href="/clientes/nuevo">Crear la primera</a>.</p>
+  {% else %}
+  <table>
+    <thead><tr><th>Empresa</th><th>Estado</th><th>Etapa actual</th><th>Progreso</th><th class="num">Errores</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><a href="/clientes/{{ r.client.id }}">{{ r.client.name }}</a></td>
+        <td><span class="badge b-{{ r.status }}">{{ PERIOD_STATUS_LABELS.get(r.status, 'Sin período') }}</span></td>
+        <td>{% if r.stage %}{{ STAGE_BY_KEY[r.stage.key].title }} <span class="badge b-{{ r.stage.status }}">{{ STATUS_LABELS[r.stage.status] }}</span>{% elif r.period %}—{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td><div class="row"><div class="progress"><div style="width:{{ r.progress }}%"></div></div><span class="small muted">{{ r.progress }}%</span></div></td>
+        <td class="num">{% if r.errors %}<span class="badge b-error">{{ r.errors }}</span>{% else %}0{% endif %}</td>
+        <td>{% if r.period %}<a class="btn" href="/periodos/{{ r.period.id }}">Abrir</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

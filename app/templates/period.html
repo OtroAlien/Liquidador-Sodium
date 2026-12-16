@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}{{ client.name }} {{ period.label }}{% endblock %}
+{% macro correction_form(stage_key) %}
+<details style="margin-top:10px"><summary>Solicitar corrección</summary>
+  <form method="post" action="/periodos/{{ period.id }}/decision" style="margin-top:8px">
+    <input type="hidden" name="accion" value="correccion"><input type="hidden" name="etapa" value="{{ stage_key }}">
+    <div class="field"><label>Volver a la etapa</label>
+      <select name="volver_a">{% set limit = STAGE_ORDER[stage_key] %}{% for st in period.stages if st.order_index <= limit %}<option value="{{ st.key }}" {{ 'selected' if st.key == stage_key }}>{{ STAGE_BY_KEY[st.key].title }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Qué hay que corregir</label><textarea name="comentario" required></textarea></div>
+    <button class="danger">Registrar corrección</button>
+  </form>
+</details>
+{% endmacro %}
+{% block content %}
+<div class="row">
+  <div>
+    <div class="muted"><a href="/clientes/{{ client.id }}?tab=periodos">{{ client.name }}</a></div>
+    <h1>Liquidación {{ MESES[period.month] }} {{ period.year }} <span class="badge b-{{ status }}">{{ PERIOD_STATUS_LABELS[status] }}</span></h1>
+  </div>
+  <div class="spacer"></div>
+  <div class="progress" style="width:200px"><div style="width:{{ progress }}%"></div></div><span class="muted">{{ progress }}%</span>
+  <form method="post" action="/periodos/{{ period.id }}/pausa" class="inline">
+    <input type="hidden" name="pausar" value="{{ '0' if period.paused else '1' }}">
+    <button>{{ 'Reanudar' if period.paused else 'Pausar' }}</button>
+  </form>
+  {% if current and not period.paused %}
+  <form method="post" action="/periodos/{{ period.id }}/avanzar" class="inline"><button class="primary">{{ 'Reintentar' if current.status == 'bloqueada' else 'Continuar proceso' }}</button></form>
+  {% endif %}
+</div>
+
+<div class="grid cols-2" style="grid-template-columns: 5fr 7fr">
+  <div class="panel">
+    <h2>Etapas</h2>
+    <ol class="steps">
+    {% for st in period.stages %}{% set d = STAGE_BY_KEY[st.key] %}
+      <li class="s-{{ st.status }} {{ 'current' if current and st.key == current.key }}">
+        <div class="dot">{{ '✓' if st.status == 'completada' else loop.index }}</div>
+        <div>
+          <div class="title">{{ d.title }} {% if d.kind == 'aprobacion' %}<span class="small muted">(aprobación obligatoria)</span>{% endif %}</div>
+          <span class="badge b-{{ st.status }}">{{ STATUS_LABELS[st.status] }}</span>
+          {% if st.message %}<div class="small">{{ st.message }}</div>{% endif %}
+          {% if d.pending_integration and st.status != 'completada' %}<div class="note">{{ d.pending_integration }}</div>{% endif %}
+          {% if st.finished_at %}<div class="small muted">{{ st.finished_at|fechahora }}</div>{% endif %}
+        </div>
+      </li>
+    {% endfor %}
+    </ol>
+  </div>
+
+  <div>
+    {% if period.paused %}
+      <div class="panel action-box"><h2>Período pausado</h2><p>Reanudalo para continuar con el proceso.</p></div>
+    {% elif current %}{% set d = STAGE_BY_KEY[current.key] %}
+    <div class="panel action-box">
+      <h2>{{ d.title }}</h2>
+      <p class="muted">{{ d.description }}</p>
+      {% if current.status == 'pendiente' %}
+        <form method="post" action="/periodos/{{ period.id }}/avanzar"><button class="primary">Ejecutar</button></form>
+      {% elif current.status == 'esperando_carga' %}
+        <form method="post" action="/periodos/{{ period.id }}/documentos" enctype="multipart/form-data" class="form-row">
+          <input type="hidden" name="tipo" value="{{ d.doc_kind }}"><input type="hidden" name="avanzar" value="1">
+          <input type="file" name="archivo" required accept=".xlsx,.xlsm,.csv,.txt,.pdf,.zip">
+          <button class="primary">Cargar {{ DOC_TIPOS[d.doc_kind]|lower }}</button>
+        </form>
+        {% if d.key == 'novedades' %}<p class="small"><a href="/plantillas/novedades.xlsx">Plantilla estándar de novedades</a></p>{% endif %}
+        {% if d.key == 'liquidacion_sistema' %}<p class="small muted">Formato esperado: columnas Legajo, Código, Importe (y opcional Cantidad), una fila por concepto liquidado.</p>{% endif %}
+        {% if d.allow_not_applicable %}
+        <details><summary>No corresponde para este cliente/período</summary>
+          <form method="post" action="/periodos/{{ period.id }}/decision">
+            <input type="hidden" name="accion" value="no_corresponde"><input type="hidden" name="etapa" value="{{ d.key }}">
+            <div class="field"><label>Motivo</label><input name="comentario" required></div><button>Confirmar</button>
+          </form>
+        </details>
+        {% endif %}
+      {% elif current.status == 'bloqueada' %}
+        <div class="flash error">{{ current.message }}</div>
+        <p>Revisá las alertas, corregí el dato (planilla, nómina, conceptos o escala) y reintentá.</p>
+        <form method="post" action="/periodos/{{ period.id }}/avanzar" class="inline"><button class="primary">Reintentar</button></form>
+        {{ correction_form(current.key) }}
+      {% elif current.status == 'requiere_confirmacion' %}
+        {% if current.key == 'envio' %}
+          <table>
+            <tr><th>Para</th><td>{{ envio.para or '— (cargar correos en el cliente)' }}</td></tr>
+            <tr><th>Asunto</th><td>{{ envio.asunto }}</td></tr>
+            <tr><th>Adjuntos</th><td>{% for a in envio.adjuntos %}<a href="/documentos/{{ a.document_id }}">{{ a.filename }}</a><br>{% else %}—{% endfor %}</td></tr>
+          </table>
+          <pre class="mail">{{ envio.cuerpo }}</pre>
+          <form method="post" action="/periodos/{{ period.id }}/decision">
+            <input type="hidden" name="accion" value="confirmar"><input type="hidden" name="etapa" value="envio">
+            <div class="field"><label>Registrar envío (a quién, cuándo, desde qué casilla)</label><input name="comentario" required></div>
+            <button class="ok">Registrar envío</button>
+          </form>
+        {% else %}
+          <div class="flash warn">{{ current.message }}</div>
+          <form method="post" action="/periodos/{{ period.id }}/decision">
+            <input type="hidden" name="accion" value="confirmar"><input type="hidden" name="etapa" value="{{ current.key }}">
+            <div class="field"><label>Justificación (p. ej. "no hubo paritaria en el mes")</label><input name="comentario" required></div>
+            <button class="ok">Confirmar que la escala sigue vigente</button>
+          </form>
+          <p class="small"><a href="/clientes/{{ client.id }}?tab=escalas">Actualizar la escala del cliente</a> y luego reintentar.</p>
+          <form method="post" action="/periodos/{{ period.id }}/decision" class="inline">
+            <input type="hidden" name="accion" value="correccion"><input type="hidden" name="etapa" value="escala"><input type="hidden" name="volver_a" value="escala"><input type="hidden" name="comentario" value="Escala actualizada, volver a verificar">
+            <button>Ya actualicé la escala: volver a verificar</button>
+          </form>
+        {% endif %}
+      {% elif current.status == 'requiere_aprobacion' %}
+        {% if current.key == 'aprobacion_liquidacion' %}
+          <p>✓ El sistema y la preliquidación coinciden exactamente ({{ comparison.conceptos_sistema }} conceptos comparados).<br>
+             Total neto preliquidado: <strong>$ {{ preliq.total_neto|money }}</strong></p>
+        {% else %}
+          <p>Revisá el libro de sueldos y las cargas sociales cargadas antes de aprobar.</p>
+        {% endif %}
+        <form method="post" action="/periodos/{{ period.id }}/decision">
+          <input type="hidden" name="accion" value="aprobar"><input type="hidden" name="etapa" value="{{ current.key }}">
+          <div class="field"><label>Comentario (opcional)</label><input name="comentario"></div>
+          <button class="ok">Aprobar</button>
+        </form>
+        {{ correction_form(current.key) }}
+      {% endif %}
+    </div>
+    {% else %}
+      <div class="panel action-box"><h2>Período finalizado</h2><p>Cerrado el {{ period.closed_at|fechahora }}.</p></div>
+    {% endif %}
+
+    <div class="panel">
+      <h2>Alertas ({{ alerts|length }})</h2>
+      {% if alerts %}
+      <table>
+        {% for a in alerts %}
+        <tr class="alert-row {{ a.severity }}"><td><span class="badge b-{{ a.severity }}">{{ a.severity }}</span></td><td>{{ STAGE_BY_KEY[a.stage_key].title }}</td><td>{{ a.message }}</td></tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="muted">Sin alertas abiertas.</p>{% endif %}
+    </div>
+  </div>
+</div>
+
+{% if comparison.diferencias %}
+<div class="panel">
+  <h2>Diferencias sistema vs. preliquidación</h2>
+  <table>
+    <thead><tr><th>Legajo</th><th>Empleado</th><th>Código</th><th>Concepto</th><th class="num">Preliquidación</th><th class="num">Sistema</th><th class="num">Diferencia</th><th>Dónde</th></tr></thead>
+    {% for d in comparison.diferencias %}
+    <tr class="diff"><td>{{ d.legajo }}</td><td>{{ d.empleado }}</td><td>{{ d.codigo }}</td><td>{{ d.concepto }}</td>
+      <td class="num">{{ d.preliquidacion|money }}</td><td class="num">{{ d.sistema|money }}</td><td class="num">{{ d.diferencia|money if d.diferencia else '' }}</td>
+      <td class="small">{{ d.detalle }}{% if d.filas_sistema %} · archivo del sistema, fila(s) {{ d.filas_sistema|join(', ') }}{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{% if lines %}
+<div class="panel">
+  <h2>Novedades leídas ({{ lines|length }})</h2>
+  <table>
+    <thead><tr><th>Fila</th><th>Legajo</th><th>Empleado</th><th>Código</th><th>Concepto</th><th class="num">Cantidad</th><th class="num">Importe</th><th>Desde</th><th>Hasta</th><th>Validación</th></tr></thead>
+    {% for l in lines %}
+    <tr><td>{{ l.row_number }}</td><td>{{ l.legajo }}</td><td>{{ l.employee.full_name if l.employee else l.employee_name }}</td><td>{{ l.code }}</td>
+      <td>{{ l.concept.description if l.concept else '—' }}</td><td class="num">{{ l.quantity if l.quantity is not none else '' }}</td><td class="num">{{ l.amount|money if l.amount is not none else '' }}</td>
+      <td>{{ l.date_from|fecha }}</td><td>{{ l.date_to|fecha }}</td>
+      <td><span class="badge b-{{ l.status }}">{{ l.status }}</span>{% for i in l.issues %}<div class="small">{{ i.message }}</div>{% endfor %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{% if preliq.resumen %}
+<div class="panel">
+  <h2>Preliquidación</h2>
+  <table>
+    <thead><tr><th>Legajo</th><th>Empleado</th><th>Categoría</th><th class="num">Básico</th><th class="num">Remunerativo</th><th class="num">No remunerativo</th><th class="num">Descuentos</th><th class="num">Neto</th></tr></thead>
+    {% for s in preliq.resumen %}
+    <tr><td>{{ s.legajo }}</td><td>{{ s.employee }}</td><td>{{ s.category }} <span class="small muted">(escala {{ s.scale_label }})</span></td><td class="num">{{ s.basic|money }}</td>
+      <td class="num">{{ s.remunerativo|money }}</td><td class="num">{{ s.no_remunerativo|money }}</td><td class="num">{{ s.descuentos|money }}</td><td class="num"><strong>{{ s.neto|money }}</strong></td></tr>
+    {% endfor %}
+  </table>
+  <details style="margin-top:8px"><summary>Ver detalle por concepto ({{ preliq.lineas|length }})</summary>
+    <table>
+      <thead><tr><th>Legajo</th><th>Código</th><th>Cód. sistema</th><th>Concepto</th><th class="num">Cantidad</th><th class="num">Valor unit.</th><th class="num">Importe</th><th>Origen</th></tr></thead>
+      {% for l in preliq.lineas %}
+      <tr><td>{{ l.legajo }}</td><td>{{ l.code }}</td><td>{{ l.payroll_code }}</td><td>{{ l.description }}</td><td class="num">{{ l.quantity if l.quantity not in (None, 'None') else '' }}</td>
+        <td class="num">{{ l.unit_value if l.unit_value not in (None, 'None') else '' }}</td><td class="num">{{ l.amount|money }}</td><td class="small">{{ l.source }}</td></tr>
+      {% endfor %}
+    </table>
+  </details>
+</div>
+{% endif %}
+
+<div class="grid cols-2">
+  <div class="panel">
+    <h2>Documentos del período</h2>
+    <table>
+      <thead><tr><th>Tipo</th><th>Archivo</th><th>Versión</th><th>Origen</th><th>Fecha</th></tr></thead>
+      {% for d in docs %}
+      <tr class="{{ 'inactive' if d.superseded }}"><td>{{ DOC_TIPOS.get(d.kind, d.kind) }}</td><td><a href="/documentos/{{ d.id }}">{{ d.filename }}</a></td><td>v{{ d.version }}</td><td class="small">{{ d.source }}</td><td class="small">{{ d.created_at|fechahora }}</td></tr>
+      {% else %}<tr><td colspan="5" class="muted">Sin documentos.</td></tr>{% endfor %}
+    </table>
+    <h3>Cargar otro documento</h3>
+    <p class="small muted">Cargar una versión nueva de un documento ya usado reabre su etapa y las siguientes.</p>
+    <form method="post" action="/periodos/{{ period.id }}/documentos" enctype="multipart/form-data" class="form-row">
+      <select name="tipo">{% for k, v in DOC_TIPOS.items() if k not in ('planilla_trabajo', 'preliquidacion', 'planilla_trabajo_periodo') %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      <input type="file" name="archivo" required>
+      <button>Cargar</button>
+    </form>
+  </div>
+  <div class="panel">
+    <h2>Aprobaciones y decisiones</h2>
+    <table>
+      {% for a in approvals %}
+      <tr><td class="small">{{ a.created_at|fechahora }}</td><td>{{ STAGE_BY_KEY[a.stage_key].title }}</td><td><span class="badge b-{{ 'ok' if a.decision in ('aprobada', 'confirmacion') else 'advertencia' }}">{{ a.decision }}</span></td><td>{{ a.user }}</td><td class="small">{{ a.comment }}</td></tr>
+      {% else %}<tr><td class="muted">Sin decisiones registradas.</td></tr>{% endfor %}
+    </table>
+    <details style="margin-top:12px"><summary>Registro de operaciones ({{ log|length }})</summary>
+      <table>
+        {% for e in log %}<tr><td class="small">{{ e.created_at|fechahora }}</td><td>{{ e.actor }}</td><td>{{ e.action }}</td><td class="small muted">{{ e.detail }}</td></tr>{% endfor %}
+      </table>
+    </details>
+  </div>
+</div>
+{% endblock %}

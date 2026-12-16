@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Registro de operaciones{% endblock %}
+{% block content %}
+<h1>Registro de operaciones</h1>
+<div class="panel">
+  <p class="small muted">Últimas 500 operaciones. El registro no se puede modificar desde la aplicación.</p>
+  <table>
+    <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Cliente</th><th>Detalle</th></tr></thead>
+    {% for e in entries %}
+    <tr><td class="small">{{ e.created_at|fechahora }}</td><td>{{ e.actor }}</td><td>{{ e.action }}</td>
+      <td>{% if e.client_id %}<a href="/auditoria?cliente={{ e.client_id }}">{{ names.get(e.client_id, e.client_id) }}</a>{% endif %}
+        {% if e.period_id %}<a class="small" href="/periodos/{{ e.period_id }}">período</a>{% endif %}</td>
+      <td class="small muted">{{ e.detail }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

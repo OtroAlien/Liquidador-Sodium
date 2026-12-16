@@ -1,0 +1,16 @@
+<form method="post" action="/clientes/{{ client.id }}/conceptos" class="form-row" style="margin:8px 0">
+  {% if concept %}<input type="hidden" name="concept_id" value="{{ concept.id }}">{% endif %}
+  <div class="field"><label>Código</label><input name="code" required value="{{ concept.code if concept }}" style="width:80px"></div>
+  <div class="field"><label>Cód. sistema</label><input name="system_code" value="{{ concept.system_code if concept }}" style="width:80px"></div>
+  <div class="field"><label>Descripción</label><input name="description" required value="{{ concept.description if concept }}"></div>
+  <div class="field"><label>Tipo de novedad</label><select name="novedad_tipo">{% for k, v in NOVEDAD_TIPOS.items() %}<option value="{{ k }}" {{ 'selected' if concept and concept.novedad_tipo == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Clase</label><select name="concept_class">{% for k, v in CONCEPTO_CLASES.items() %}<option value="{{ k }}" {{ 'selected' if concept and concept.concept_class == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Cálculo</label><select name="calc_mode">{% for k, v in CALC_MODOS.items() %}<option value="{{ k }}" title="{{ v }}" {{ 'selected' if (concept and concept.calc_mode == k) or (not concept and k == 'informativo') }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Divisor</label><input name="divisor" value="{{ concept.divisor if concept and concept.divisor is not none }}" style="width:70px"></div>
+  <div class="field"><label>Factor</label><input name="factor" value="{{ concept.factor if concept else '1' }}" style="width:60px"></div>
+  <div class="field"><label>Valor unit.</label><input name="unit_value" value="{{ concept.unit_value if concept and concept.unit_value is not none }}" style="width:90px"></div>
+  <div class="field"><label>%</label><input name="percentage" value="{{ concept.percentage if concept and concept.percentage is not none }}" style="width:60px"></div>
+  <div class="field"><label>Orden</label><input name="order_index" value="{{ concept.order_index if concept else 100 }}" style="width:60px"></div>
+  <div class="field"><label><input type="checkbox" name="automatic" {{ 'checked' if concept and concept.automatic }}> Automático</label></div>
+  <button class="primary">{{ 'Guardar' if concept else 'Agregar' }}</button>
+</form>
