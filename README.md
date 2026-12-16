@@ -62,7 +62,7 @@ Crear el usuario (la contraseña se pide por consola, mínimo 10 caracteres):
 .venv\Scripts\python scripts\crear_usuario.py flor "Nombre Apellido"
 ```
 
-Opcional, cargar un cliente ficticio y una planilla de novedades de ejemplo:
+Opcional, cargar 7 empresas ficticias en distintas etapas del flujo (también en un servidor con `LIQ_DEMO_SEED=1`):
 
 ```powershell
 .venv\Scripts\python scripts\demo.py

@@ -17,6 +17,9 @@ def create_app(db_url: str | None = None) -> FastAPI:
     with db.new_session() as s:
         workflow.recover_interrupted(s)
         _bootstrap_admin(s)
+        if os.environ.get("LIQ_DEMO_SEED") == "1":
+            from . import demo
+            demo.seed(s)
 
     app = FastAPI(title="Liquidador Sodium", docs_url=None, redoc_url=None)
     app.add_middleware(SessionMiddleware, secret_key=config.session_secret(), session_cookie="liq_session",

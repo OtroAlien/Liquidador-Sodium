@@ -158,3 +158,21 @@ def test_recuperacion_de_proceso_interrumpido(session, period):
     session.commit()
     workflow.recover_interrupted(session)
     assert workflow.stage(period, "validacion").status == "pendiente"
+
+
+def test_datos_de_demo(session):
+    from app import demo
+    from app.models import Client
+    assert demo.seed(session) is True
+    assert demo.seed(session) is False
+    states = {c.name.split(" (")[0]: workflow.period_status(max(c.periods, key=lambda p: (p.year, p.month)))
+              for c in session.query(Client).all()}
+    assert states == {
+        "Panadería La Espiga": "finalizada",
+        "Transportes del Sur": "requiere_intervencion",
+        "Farmacia Central": "con_errores",
+        "Estudio Contable Norte": "con_errores",
+        "Ferretería El Tornillo": "esperando_documento",
+        "Café Plaza": "requiere_intervencion",
+        "Librería Alfa": "requiere_intervencion",
+    }, states
