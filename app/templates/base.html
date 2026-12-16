@@ -17,7 +17,7 @@
     <a href="/auditoria" class="{{ 'active' if request.url.path.startswith('/auditoria') }}">Registro</a>
   </nav>
   <div class="user">
-    <span>{{ user }}</span>
+    <a href="/cuenta/contrasena" style="color:#dbe6f3">{{ user }}</a>
     <form method="post" action="/logout" class="inline"><button>Salir</button></form>
   </div>
 </header>

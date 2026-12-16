@@ -675,3 +675,32 @@ def alerts_view(request: Request, user: str = Depends(current_user), db: Session
     alerts = list(db.scalars(select(Alert).where(Alert.resolved.is_(False), Alert.severity != "info")
                              .order_by(Alert.severity, Alert.id.desc()).limit(500)))
     return render(request, "alerts.html", alerts=alerts)
+
+
+# ------------------------------------------------------------------ cuenta
+
+@router.get("/cuenta/contrasena", response_class=HTMLResponse)
+def password_form(request: Request, user: str = Depends(current_user)):
+    return render(request, "password.html")
+
+
+@router.post("/cuenta/contrasena")
+def password_change(request: Request, actual: str = Form(...), nueva: str = Form(...), repetir: str = Form(...),
+                    user: str = Depends(current_user), db: Session = Depends(get_db)):
+    from .security import hash_password
+    account = db.scalar(select(User).where(User.username == user))
+    if account is None or not verify_password(actual, account.password_hash):
+        flash(request, "La contraseña actual no es correcta", "error")
+    elif len(nueva) < 10:
+        flash(request, "La nueva contraseña debe tener al menos 10 caracteres", "error")
+    elif nueva != repetir:
+        flash(request, "Las contraseñas nuevas no coinciden", "error")
+    elif nueva == actual:
+        flash(request, "La nueva contraseña debe ser distinta de la actual", "error")
+    else:
+        account.password_hash = hash_password(nueva)
+        audit.log(db, user, "contrasena_cambiada", entity="usuario", entity_id=account.id)
+        db.commit()
+        flash(request, "Contraseña actualizada")
+        return back("/")
+    return back("/cuenta/contrasena")

@@ -68,3 +68,18 @@ def test_alta_de_cliente_e_importaciones(session):
     csv = "Categoría;Básico;Vigencia\nCat 1;1.000.000,50;12/2026\n".encode()
     r = tc.post(f"/clientes/{cid}/importar/escalas", files={"archivo": ("e.csv", csv)})
     assert "1 nuevos" in r.text and "1.000.000,50" in r.text
+
+
+def test_cambiar_contrasena(session, client):
+    tc = make_app(session)
+    tc.post("/login", data={"username": "flor", "password": "una-clave-larga"})
+    r = tc.post("/cuenta/contrasena", data={"actual": "mal", "nueva": "otra-clave-larga", "repetir": "otra-clave-larga"})
+    assert "no es correcta" in r.text
+    r = tc.post("/cuenta/contrasena", data={"actual": "una-clave-larga", "nueva": "corta", "repetir": "corta"})
+    assert "al menos 10" in r.text
+    r = tc.post("/cuenta/contrasena", data={"actual": "una-clave-larga", "nueva": "otra-clave-larga",
+                                            "repetir": "otra-clave-larga"})
+    assert "Contraseña actualizada" in r.text
+    tc.post("/logout")
+    r = tc.post("/login", data={"username": "flor", "password": "otra-clave-larga"})
+    assert "Panel de liquidaciones" in r.text
