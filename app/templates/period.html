@@ -75,6 +75,8 @@
       {% elif current.status == 'bloqueada' %}
         <div class="flash error">{{ current.message }}</div>
         <p>Revisá las alertas, corregí el dato (planilla, nómina, conceptos o escala) y reintentá.</p>
+        {% if current.key == 'validacion' %}<p><a class="btn" href="/demo/errores">Corregir en un clic (vista previa)</a></p>{% endif %}
+        {% if current.key == 'comparacion' %}<p><a class="btn" href="/demo/ia">Analizar las diferencias con IA (vista previa)</a></p>{% endif %}
         <form method="post" action="/periodos/{{ period.id }}/avanzar" class="inline"><button class="primary">Reintentar</button></form>
         {{ correction_form(current.key) }}
       {% elif current.status == 'requiere_confirmacion' %}

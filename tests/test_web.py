@@ -83,3 +83,15 @@ def test_cambiar_contrasena(session, client):
     tc.post("/logout")
     r = tc.post("/login", data={"username": "flor", "password": "otra-clave-larga"})
     assert "Panel de liquidaciones" in r.text
+
+
+def test_pantallas_de_demo(session, client):
+    from app.demo_views import SCREENS
+    tc = make_app(session)
+    tc.post("/login", data={"username": "flor", "password": "una-clave-larga"})
+    r = tc.get("/demo")
+    assert r.status_code == 200 and "36" in r.text
+    for screen in SCREENS:
+        r = tc.get(f"/demo/{screen}")
+        assert r.status_code == 200 and "Vista de demostración" in r.text, screen
+    assert tc.get("/demo/inexistente").status_code == 404

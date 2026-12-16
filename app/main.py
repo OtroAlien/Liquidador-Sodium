@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import config, db, workflow
+from .demo_views import router as demo_router
 from .web import LoginRequired, router
 
 
@@ -27,6 +28,7 @@ def create_app(db_url: str | None = None) -> FastAPI:
                        https_only=os.environ.get("LIQ_HTTPS_ONLY") == "1")
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     app.include_router(router)
+    app.include_router(demo_router)
 
     @app.exception_handler(LoginRequired)
     async def _login(request: Request, exc: LoginRequired):

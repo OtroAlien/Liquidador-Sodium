@@ -1,0 +1,14 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="split">
+<div class="panel"><h2>Sin novedades al día 26</h2>
+  <table><thead><tr><th>Cliente</th><th>Suele mandar</th><th>Recordatorio</th></tr></thead>
+    <tr><td>Ferretería El Tornillo</td><td>día 24</td><td><span class="badge b-requiere_aprobacion">Listo para aprobar</span></td></tr>
+    <tr><td>Kiosco Las Flores</td><td>día 25</td><td><span class="badge b-pendiente">Programado mañana 9:00</span></td></tr></table>
+  <h3>Reglas</h3><table><tr><td>Primer aviso</td><td>2 días después de la fecha habitual</td></tr><tr><td>Segundo aviso</td><td>a los 4 días, con copia a Maru</td></tr><tr><td>Aprobación</td><td>Maru aprueba el primer envío de cada cliente</td></tr></table></div>
+<div class="panel"><h2>Vista previa</h2>
+  <table><tr><th>Para</th><td>ventas@eltornillo.example</td></tr><tr><th>Asunto</th><td>Ferretería El Tornillo - Novedades 12/2026</td></tr></table>
+  <pre class="mail">Buenos días, les recordamos que todavía no recibimos las novedades del período 12/2026. Pueden responder este mismo correo con la planilla adjunta. Ante cualquier duda, estamos a disposición. Saludos.</pre>
+  <p><button class="ok" disabled>Aprobar y enviar</button> <button disabled>Editar</button></p></div>
+</div>
+{% endblock %}

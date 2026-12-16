@@ -15,6 +15,9 @@
     <a href="/clientes" class="{{ 'active' if request.url.path.startswith('/clientes') }}">Clientes</a>
     <a href="/alertas" class="{{ 'active' if request.url.path.startswith('/alertas') }}">Alertas</a>
     <a href="/auditoria" class="{{ 'active' if request.url.path.startswith('/auditoria') }}">Registro</a>
+    <a href="/demo/bandeja" class="{{ 'active' if request.url.path.startswith('/demo/bandeja') }}">Bandeja</a>
+    <a href="/demo/asistente" class="{{ 'active' if request.url.path.startswith('/demo/asistente') }}">Jarvis</a>
+    <a href="/demo" class="{{ 'active' if request.url.path == '/demo' }}">Próximamente <span class="chip e" style="margin:0">36</span></a>
   </nav>
   <div class="user">
     <a href="/cuenta/contrasena" style="color:#dbe6f3">{{ user }}</a>

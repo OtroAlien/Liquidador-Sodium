@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Próximamente{% endblock %}
+{% block content %}
+<h1>Próximamente</h1>
+<div class="demo-banner"><strong>Hoja de ruta</strong><span>Funciones planificadas, cada una con su pantalla de demostración. <span class="chip r">Conversado con Maru</span> <span class="chip e">Extra</span></span></div>
+<div class="grid cols-2">
+{% for letter, section, items in roadmap %}
+  <div class="panel">
+    <h2>{{ letter }}. {{ section }}</h2>
+    {% for n, t, s, k in items %}
+    <div class="roadmap-item"><span class="num">{{ n }}</span>
+      <div style="flex:1"><a href="/demo/{{ s }}">{{ t }}</a> <span class="chip {{ 'e' if k == 'E' else 'r' }}">{{ 'Extra' if k == 'E' else 'Conversado' }}</span></div>
+      <span class="small muted">{{ screens[s] }}</span></div>
+    {% endfor %}
+  </div>
+{% endfor %}
+</div>
+{% endblock %}
