@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Alertas{% endblock %}
+{% block content %}
+<h1>Alertas abiertas</h1>
+<div class="panel">
+  <table>
+    <thead><tr><th></th><th>Empresa</th><th>Período</th><th>Etapa</th><th>Detalle</th></tr></thead>
+    {% for a in alerts %}
+    <tr class="alert-row {{ a.severity }}"><td><span class="badge b-{{ a.severity }}">{{ a.severity }}</span></td>
+      <td>{{ a.period.client.name }}</td><td><a href="/periodos/{{ a.period_id }}">{{ a.period.label }}</a></td>
+      <td>{{ STAGE_BY_KEY[a.stage_key].title }}</td><td>{{ a.message }}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">No hay alertas abiertas.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

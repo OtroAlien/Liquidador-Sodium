@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Liquidador{% endblock %} · Liquidador Sodium</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% if user %}
+<header class="top">
+  <div class="brand">Liquidador</div>
+  <nav>
+    <a href="/" class="{{ 'active' if request.url.path == '/' }}">Panel</a>
+    <a href="/clientes" class="{{ 'active' if request.url.path.startswith('/clientes') }}">Clientes</a>
+    <a href="/alertas" class="{{ 'active' if request.url.path.startswith('/alertas') }}">Alertas</a>
+    <a href="/auditoria" class="{{ 'active' if request.url.path.startswith('/auditoria') }}">Registro</a>
+  </nav>
+  <div class="user">
+    <span>{{ user }}</span>
+    <form method="post" action="/logout" class="inline"><button>Salir</button></form>
+  </div>
+</header>
+{% endif %}
+<main>
+  {% for f in flashes %}<div class="flash {{ f.kind }}">{{ f.message }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

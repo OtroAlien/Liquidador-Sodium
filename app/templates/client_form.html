@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ client.name if client else 'Nuevo cliente' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Editar ' ~ client.name if client else 'Nuevo cliente' }}</h1>
+<form method="post" action="{{ '/clientes/%d/editar'|format(client.id) if client else '/clientes/nuevo' }}">
+<div class="grid cols-2">
+  <div class="panel">
+    <h2>Datos identificatorios</h2>
+    <div class="field"><label>Nombre (como figura en asuntos de correo) *</label><input name="name" required value="{{ client.name if client }}"></div>
+    <div class="field"><label>Razón social</label><input name="legal_name" value="{{ client.legal_name if client }}"></div>
+    <div class="field"><label>CUIT</label><input name="cuit" value="{{ client.cuit if client }}"></div>
+    <div class="field"><label>Correos de contacto (separados por coma)</label><input name="contact_emails" value="{{ client.contact_emails if client }}"></div>
+    <div class="field"><label>Carpeta de Google Drive (enlace)</label><input name="drive_folder_url" value="{{ client.drive_folder_url if client }}"></div>
+    <div class="field"><label>Notas</label><textarea name="notes">{{ client.notes if client }}</textarea></div>
+  </div>
+  <div class="panel">
+    <h2>Sistema de liquidación</h2>
+    <div class="field"><label>Sistema</label><input name="payroll_system" value="{{ client.payroll_system if client }}"></div>
+    <div class="field"><label>Código de empresa en el sistema</label><input name="payroll_company_code" value="{{ client.payroll_company_code if client }}"></div>
+    <div class="field"><label>Notas de configuración</label><textarea name="payroll_notes">{{ client.payroll_notes if client }}</textarea></div>
+    <h2>Correo de cierre</h2>
+    <p class="small muted">Dejar vacío para usar el formato estándar. Variables: {cliente}, {periodo}.</p>
+    <div class="field"><label>Asunto</label><input name="email_subject_template" placeholder="{cliente} - Recibos {periodo}" value="{{ client.email_subject_template if client }}"></div>
+    <div class="field"><label>Mensaje</label><textarea name="email_body_template" placeholder="Buenos días, adjuntamos la documentación correspondiente al período {periodo}...">{{ client.email_body_template if client }}</textarea></div>
+  </div>
+</div>
+<div class="panel">
+  <h2>Columnas de la planilla de novedades (opcional)</h2>
+  <p class="small muted">Si la planilla del cliente usa encabezados distintos a los estándar, indicá el nombre exacto de la columna.</p>
+  <div class="form-row">
+    {% set cm = client.novedades_column_map if client else {} %}
+    {% for f, lbl in [('legajo','Legajo'),('nombre','Nombre'),('codigo','Código'),('cantidad','Cantidad'),('desde','Desde'),('hasta','Hasta'),('importe','Importe'),('observaciones','Observaciones')] %}
+    <div class="field"><label>{{ lbl }}</label><input name="col_{{ f }}" value="{{ cm.get(f, '') }}" style="width:140px"></div>
+    {% endfor %}
+  </div>
+</div>
+<button class="primary">Guardar</button>
+<a class="btn" href="{{ '/clientes/%d'|format(client.id) if client else '/clientes' }}">Cancelar</a>
+</form>
+{% endblock %}
