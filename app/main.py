@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -15,10 +16,12 @@ def create_app(db_url: str | None = None) -> FastAPI:
     db.init_engine(db_url)
     with db.new_session() as s:
         workflow.recover_interrupted(s)
+        _bootstrap_admin(s)
 
     app = FastAPI(title="Liquidador Sodium", docs_url=None, redoc_url=None)
     app.add_middleware(SessionMiddleware, secret_key=config.session_secret(), session_cookie="liq_session",
-                       max_age=60 * 60 * 10, same_site="strict", https_only=False)
+                       max_age=60 * 60 * 10, same_site="strict",
+                       https_only=os.environ.get("LIQ_HTTPS_ONLY") == "1")
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     app.include_router(router)
 
@@ -27,6 +30,26 @@ def create_app(db_url: str | None = None) -> FastAPI:
         return RedirectResponse("/login", status_code=303)
 
     return app
+
+
+def _bootstrap_admin(s):
+    """Primer usuario en un servidor nuevo: solo si la base no tiene usuarios y están
+    definidas LIQ_ADMIN_USER y LIQ_ADMIN_PASSWORD. Después se puede borrar la variable."""
+    from sqlalchemy import func, select
+
+    from . import audit
+    from .models import User
+    from .security import hash_password
+
+    username = os.environ.get("LIQ_ADMIN_USER", "").strip()
+    password = os.environ.get("LIQ_ADMIN_PASSWORD", "")
+    if not username or len(password) < 10:
+        return
+    if s.scalar(select(func.count()).select_from(User)):
+        return
+    s.add(User(username=username, password_hash=hash_password(password)))
+    audit.log(s, "sistema", "usuario_inicial_creado", entity="usuario", usuario=username)
+    s.commit()
 
 
 app = create_app()

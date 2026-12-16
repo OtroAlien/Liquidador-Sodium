@@ -127,3 +127,15 @@ scripts/             crear usuario, datos de demostración
 tests/               tests automáticos
 docs/                integraciones y próximos pasos
 ```
+
+## Despliegue en Railway
+
+Proyecto y servicio `Liquidador-Sodium` (workspace del estudio), conectado a este repositorio.
+`railway.json` define el comando de inicio. La base y los documentos viven en un volumen montado en
+`/data`. Variables del servicio:
+
+| Variable | Valor |
+|---|---|
+| `LIQ_DATA_DIR` | `/data` (volumen persistente) |
+| `LIQ_HTTPS_ONLY` | `1` |
+| `LIQ_ADMIN_USER` / `LIQ_ADMIN_PASSWORD` | Solo para crear el primer usuario cuando la base está vacía (mínimo 10 caracteres). Borrar `LIQ_ADMIN_PASSWORD` después del primer ingreso. |
