@@ -12,6 +12,7 @@
   <div class="brand">Liquidador</div>
   <nav>
     <a href="/" class="{{ 'active' if request.url.path == '/' }}">Panel</a>
+    <a href="/circuito" class="{{ 'active' if request.url.path.startswith('/circuito') }}">Circuito</a>
     <a href="/clientes" class="{{ 'active' if request.url.path.startswith('/clientes') }}">Clientes</a>
     <a href="/alertas" class="{{ 'active' if request.url.path.startswith('/alertas') }}">Alertas</a>
     <a href="/auditoria" class="{{ 'active' if request.url.path.startswith('/auditoria') }}">Registro</a>

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Circuito mensual{% endblock %}
+{% block content %}
+<h1 style="margin-bottom:2px">El circuito de cada mes</h1>
+<p class="muted" style="margin-top:0">El mismo circuito para cada empresa, de principio a fin. La app avanza sola hasta cada punto donde necesita tu okay, y nunca aprueba por vos.</p>
+
+<div class="circuit-strip">
+  {% for p in PARTES %}
+  <a href="#parte-{{ p.numero }}" class="cs-part"><span class="cs-n">{{ p.numero }}</span><strong>{{ p.titulo }}</strong></a>
+  {% if not loop.last %}<span class="cs-arrow">›</span>{% endif %}
+  {% endfor %}
+</div>
+
+{% for p in PARTES %}
+<div class="panel circuit" id="parte-{{ p.numero }}">
+  <div class="row"><span class="cs-n">{{ p.numero }}</span><h2 style="margin:0">{{ p.titulo }}</h2></div>
+  <p class="muted" style="margin:6px 0 4px">{{ p.resumen }}</p>
+  {% for key in p.etapas %}{% set d = STAGE_BY_KEY[key] %}{% set g = GUIAS[key] %}
+    {% if d.kind == 'aprobacion' %}
+    <div class="okay-card"><span class="chip okay">tu okay</span><div><strong>{{ d.title }}.</strong> {{ g.hoy }} La app no sigue hasta que lo des.</div></div>
+    {% else %}
+    <div class="stage-card">
+      <div><div class="dot-n">{{ STAGE_ORDER[key] + 1 }}</div></div>
+      <div><div class="k">Paso</div><strong>{{ d.title }}</strong><div class="small muted" style="margin-top:4px">Cómo lo hacés hoy: {{ g.hoy }}</div></div>
+      <div><div class="k">En la app, hoy</div>{{ g.ahora }}{% if d.pending_integration %}<div class="small muted" style="margin-top:4px">Por ahora el archivo lo subís vos.</div>{% endif %}</div>
+      <div><div class="k">Más adelante, sola</div>{% for screen, txt in g.proximo %}<a class="chip r" href="/demo/{{ screen }}">{{ txt }} ›</a>{% else %}<span class="small muted">Ya lo hace hoy.</span>{% endfor %}</div>
+    </div>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endfor %}
+
+<div class="panel">
+  <h2>Para todo el estudio</h2>
+  <p class="muted small">No son pasos del circuito: sirven para el día a día con todas las empresas.</p>
+  {% for screen, txt in PARA_TODO_EL_ESTUDIO %}<a class="chip r" href="/demo/{{ screen }}">{{ txt }} ›</a>{% endfor %}
+  <p class="small" style="margin-top:10px"><a href="/demo">Ver la lista completa de lo que viene</a></p>
+</div>
+{% endblock %}

@@ -12,7 +12,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import audit, importers, storage, workflow
+from . import audit, guia, importers, storage, workflow
 from .db import get_db
 from .models import (
     CALC_MODOS,
@@ -42,7 +42,8 @@ templates.env.globals.update(STATUS_LABELS=workflow.STATUS_LABELS, STAGES=workfl
                              STAGE_BY_KEY=workflow.STAGE_BY_KEY,
                              STAGE_ORDER={s.key: i for i, s in enumerate(workflow.STAGES)}, DOC_TIPOS=DOC_TIPOS,
                              PERIOD_STATUS_LABELS=workflow.PERIOD_STATUS_LABELS, NOVEDAD_TIPOS=NOVEDAD_TIPOS,
-                             CALC_MODOS=CALC_MODOS, CONCEPTO_CLASES=CONCEPTO_CLASES)
+                             CALC_MODOS=CALC_MODOS, CONCEPTO_CLASES=CONCEPTO_CLASES, PARTES=guia.PARTES,
+                             PARTE_DE=guia.PARTE_DE, GUIAS=guia.GUIAS, PARA_TODO_EL_ESTUDIO=guia.PARA_TODO_EL_ESTUDIO)
 MAX_UPLOAD = 25 * 1024 * 1024
 MESES = ["", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre",
          "Noviembre", "Diciembre"]
@@ -167,9 +168,32 @@ def dashboard(request: Request, anio: int | None = None, mes: int | None = None,
         counter[status] += 1
         cur = workflow.current_stage(p) if p else None
         rows.append({"client": c, "period": p, "status": status, "progress": workflow.progress(p) if p else 0,
-                     "stage": cur, "errors": alert_counts.get(p.id, 0) if p else 0})
-    return render(request, "dashboard.html", rows=rows, counter=counter, year=year, month=month,
+                     "stage": cur, "errors": alert_counts.get(p.id, 0) if p else 0,
+                     "accion": guia.accion_corta(cur) if p else "",
+                     "parte": guia.PARTE_DE.get(cur.key) if cur else None})
+    groups = []
+    for key, title, hint in DASHBOARD_GROUPS:
+        items = [r for r in rows if r["status"] in key]
+        if items:
+            groups.append({"key": key[0], "title": title, "hint": hint, "rows": items})
+    return render(request, "dashboard.html", rows=rows, groups=groups, counter=counter, year=year, month=month,
                   total_clients=len(clients))
+
+
+# Orden del panel: primero lo que necesita a la liquidadora.
+DASHBOARD_GROUPS = [
+    (("requiere_intervencion",), "Te toca dar el okay", "Revisá y aprobá para que sigan solas."),
+    (("con_errores",), "Con errores para revisar", "Algo no dio. Entrá, mirá el detalle y corregí."),
+    (("esperando_documento",), "Esperando un archivo", "Falta subir un archivo para seguir."),
+    (("pendiente", "en_proceso", "pausada"), "En marcha o sin empezar", ""),
+    (("sin_periodo",), "Todavía sin abrir este mes", ""),
+    (("finalizada",), "Terminadas", "Cerradas y enviadas."),
+]
+
+
+@router.get("/circuito", response_class=HTMLResponse)
+def circuit(request: Request, user: str = Depends(current_user)):
+    return render(request, "circuito.html")
 
 
 @router.post("/periodos/crear-mes")
@@ -534,7 +558,13 @@ def period_detail(request: Request, period_id: int, user: str = Depends(current_
     approvals = list(db.scalars(select(Approval).where(Approval.period_id == period.id).order_by(Approval.id.desc())))
     log = list(db.scalars(select(AuditLog).where(AuditLog.period_id == period.id).order_by(AuditLog.id.desc())
                           .limit(100)))
+    cierre_docs = []
+    present = {d.kind for d in docs if not d.superseded}
+    for k in workflow.REQUIRED_CLOSING_DOCS + workflow.OPTIONAL_CLOSING_DOCS:
+        cierre_docs.append({"kind": k, "label": DOC_TIPOS[k], "ok": k in present,
+                            "obligatorio": k in workflow.REQUIRED_CLOSING_DOCS})
     return render(request, "period.html", period=period, client=period.client, current=workflow.current_stage(period),
+                  partes=guia.partes_de(period), cierre_docs=cierre_docs,
                   status=workflow.period_status(period), progress=workflow.progress(period), alerts=alerts,
                   lines=lines, docs=docs, approvals=approvals, log=log,
                   preliq=workflow.stage(period, "preliquidacion").result,

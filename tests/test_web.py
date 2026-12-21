@@ -23,7 +23,7 @@ def test_login_obligatorio_y_paginas(session, client):
     r = tc.post("/login", data={"username": "flor", "password": "mala"})
     assert "incorrectos" in r.text
     r = tc.post("/login", data={"username": "flor", "password": "una-clave-larga"})
-    assert r.status_code == 200 and "Panel de liquidaciones" in r.text
+    assert r.status_code == 200 and "Liquidaciones de" in r.text
     for tab in ("datos", "periodos", "empleados", "conceptos", "escalas", "accesos", "documentos"):
         r = tc.get(f"/clientes/{client.id}?tab={tab}")
         assert r.status_code == 200, tab
@@ -31,6 +31,8 @@ def test_login_obligatorio_y_paginas(session, client):
     assert tc.get("/auditoria").status_code == 200
     assert tc.get("/alertas").status_code == 200
     assert tc.get("/plantillas/novedades.xlsx").status_code == 200
+    r = tc.get("/circuito")
+    assert r.status_code == 200 and "Novedades y liquidación" in r.text and "Cierre y envío" in r.text
 
 
 def test_flujo_por_web(session, client):
@@ -82,7 +84,7 @@ def test_cambiar_contrasena(session, client):
     assert "Contraseña actualizada" in r.text
     tc.post("/logout")
     r = tc.post("/login", data={"username": "flor", "password": "otra-clave-larga"})
-    assert "Panel de liquidaciones" in r.text
+    assert "Liquidaciones de" in r.text
 
 
 def test_pantallas_de_demo(session, client):

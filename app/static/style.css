@@ -125,3 +125,46 @@ pre.mail { white-space: pre-wrap; background: #fafbfc; border: 1px solid var(--b
 .toggle::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
 .toggle.off { background: #c9d1da; } .toggle.off::after { left: 2px; right: auto; }
 @media (max-width: 900px) { .split { grid-template-columns: 1fr; } .mail-list .mail { grid-template-columns: 26px 1fr; } }
+
+/* ---- circuito por partes (guía paso a paso) ---- */
+.partes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+.parte { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--muted); }
+.parte .parte-n { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: #e6eaef; color: var(--muted); }
+.parte .parte-t { font-weight: 600; color: var(--text); }
+.parte.p-actual { border: 2px solid var(--primary-2); background: #f6f9fd; }
+.parte.p-actual .parte-n { background: var(--primary-2); color: #fff; }
+.parte.p-hecha .parte-n { background: var(--ok); color: #fff; }
+.todo { font-size: 16px; margin: 0 0 8px; }
+details.hoy { background: #fafbfc; border-left: 3px solid #c9d1da; padding: 6px 10px; margin: 0 0 12px; border-radius: 0 6px 6px 0; }
+details.hoy p { margin: 6px 0 2px; color: var(--muted); }
+button.big, .btn.big { padding: 10px 20px; font-size: 15px; font-weight: 600; }
+.dropzone { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border: 2px dashed #b9c7d8; border-radius: 8px; padding: 16px; background: #fbfcfe; margin-bottom: 8px; }
+.dropzone label { font-size: 14px; color: var(--text); margin: 0; }
+.choice { border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+.next-up { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.next-up .chip { font-size: 12px; }
+.chip.okay { background: var(--warn-bg); color: var(--warn); font-weight: 600; }
+details.fold > summary { list-style: none; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary h2 { display: inline; margin: 0; }
+details.fold > summary::before { content: "▸ "; color: var(--muted); }
+details.fold[open] > summary::before { content: "▾ "; }
+details.fold[open] > summary { margin-bottom: 10px; }
+.checklist td { border-bottom: 1px dashed var(--border); }
+.circuit-strip { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.circuit-strip .cs-part { display: flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; color: var(--text); }
+.circuit-strip .cs-part:hover { border-color: var(--primary-2); text-decoration: none; }
+.circuit-strip .cs-n, .circuit .cs-n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-2); color: #fff; font-weight: 700; font-size: 12px; flex: 0 0 24px; }
+.circuit-strip .cs-arrow { color: var(--muted); font-size: 20px; }
+.callout { border-left: 4px solid var(--primary-2); }
+.group h2 .count { display: inline-block; min-width: 22px; padding: 0 6px; border-radius: 10px; background: #eef1f4; font-size: 13px; text-align: center; color: var(--muted); }
+.group.g-requiere_intervencion { border-left: 4px solid #d18b00; }
+.group.g-con_errores { border-left: 4px solid var(--err); }
+.group.g-esperando_documento { border-left: 4px solid var(--info); }
+.group.g-finalizada { opacity: .85; }
+.circuit .stage-card { display: grid; grid-template-columns: 40px 1fr 1fr 1fr; gap: 14px; padding: 12px 0; border-bottom: 1px dashed var(--border); }
+.circuit .stage-card:last-child { border: 0; }
+.circuit .stage-card .k { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); font-weight: 600; margin-bottom: 3px; }
+.circuit .okay-card { background: var(--warn-bg); border-radius: 8px; padding: 10px 12px; margin: 6px 0; display: flex; gap: 10px; align-items: center; }
+@media (max-width: 900px) { .partes { grid-template-columns: 1fr; } .circuit .stage-card { grid-template-columns: 30px 1fr; } }
+.circuit .dot-n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #e6eaef; color: var(--muted); font-weight: 700; font-size: 12px; }
