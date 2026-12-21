@@ -1,30 +1,53 @@
 ---
 name: plan-project
-description: "Use when hay que planificar una función, etapa, integración o cambio grande del Liquidador antes de programar, o cuando piden alcance, pasos, estimación o prioridades."
+description: "Analiza proyectos y funcionalidades nuevas, define arquitectura, tecnologías, módulos, base de datos, riesgos y plan de implementación antes de programar."
 ---
 
-# Planificar un cambio
+# Planificación de proyectos Sodium
 
-El resultado es un plan que se puede aprobar o corregir antes de escribir código.
+Actúa como arquitecto de software senior.
 
-## Pasos
+Antes de escribir código:
 
-1. Leer `README.md`, `docs/integraciones.md` y `ROADMAP` en `app/demo_views.py`. Lo pedido puede tener ya una maqueta en `/demo`, que muestra lo conversado con la clienta.
-2. Leer el código que se va a tocar y buscar qué se puede reutilizar.
-3. Separar lo que se sabe de lo que hay que preguntarle a la clienta. Accesos, plantillas y formatos reales no se suponen: van como pregunta.
-4. Escribir el plan con el formato de abajo y esperar la aprobación.
+1. Analiza los requisitos funcionales y no funcionales.
+2. Identifica usuarios, roles y permisos.
+3. Identifica módulos y dependencias.
+4. Propone una arquitectura escalable.
+5. Define frontend, backend y servicios.
+6. Diseña el modelo de datos y sus relaciones.
+7. Identifica riesgos de seguridad.
+8. Evalúa rendimiento y escalabilidad.
+9. Define integraciones externas.
+10. Diseña una estrategia de testing.
+11. Divide el desarrollo en fases pequeñas.
+12. Estima complejidad y dependencias.
 
-## Formato del plan
+Reglas:
 
-1. **Objetivo**: qué va a poder hacer el estudio que hoy no puede.
-2. **Alcance**: qué incluye y qué queda afuera.
-3. **Preguntas abiertas**: cada una con la decisión que destraba.
-4. **Cambios por archivo**: módulo, qué cambia y por qué.
-5. **Datos**: tablas o columnas nuevas y cómo se actualiza la base de producción (no hay migraciones).
-6. **Flujo**: etapas afectadas, qué documento reabre cuáles y si toca una aprobación.
-7. **Pasos**: en orden, cada uno entregable y con su test.
-8. **Riesgos**: qué puede dar un importe mal, exponer datos o frenar un período en curso.
+- No inventes requisitos.
+- Señala las ambigüedades.
+- Justifica las decisiones técnicas.
+- Evita sobreingeniería.
+- Prioriza mantenibilidad y seguridad.
+- No implementes hasta que el plan haya sido revisado y aprobado.
 
-## Integraciones externas
+Entrega:
 
-Agregar al plan: mecanismo autorizado (API, archivo de importación o automatización de pantalla), dónde vive la credencial, qué ve el usuario si falla y cómo se sigue a mano. La carga manual se conserva siempre como alternativa.
+- Resumen ejecutivo.
+- Arquitectura propuesta.
+- Stack tecnológico.
+- Módulos.
+- Modelo de datos.
+- API y contratos.
+- Riesgos.
+- Plan de implementación.
+- Criterios de aceptación.
+
+## En este proyecto
+
+- **Antes de planificar**: leer `README.md`, `docs/integraciones.md` y `ROADMAP` en `app/demo_views.py`. Lo pedido puede tener ya una maqueta en `/demo`.
+- **Arquitectura y stack**: partir de lo que existe (`CLAUDE.md`). Proponer una tecnología nueva solo si lo actual no alcanza, y explicar por qué. Si una sección de la entrega no cambia, poner "sin cambios".
+- **Modelo de datos**: no hay migraciones. Indicar cómo se actualiza la base de producción.
+- **Flujo**: indicar etapas afectadas, qué documento reabre cuáles, qué pasa con los períodos en curso y si toca una aprobación.
+- **Integraciones**: indicar mecanismo autorizado, dónde vive la credencial y qué ve el usuario si falla. La carga manual se conserva como alternativa.
+- **Ambigüedades**: accesos, plantillas y formatos reales se le preguntan a la clienta; cada pregunta dice qué decisión destraba.
