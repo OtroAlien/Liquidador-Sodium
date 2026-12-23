@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% block title %}{{ client.name }}{% endblock %}
+{% macro import_box(what, label) -%}
+<div class="row" style="gap:8px">
+  <a class="btn sm ghost" href="/plantillas/{{ what }}.xlsx">{{ ui.icon('download') }} Plantilla</a>
+  <details class="menu"><summary class="btn sm" style="width:auto;padding:0 10px;height:28px" aria-label="Importar {{ label }}">{{ ui.icon('upload') }} Importar</summary>
+    <div class="menu-list" style="min-width:300px;padding:12px">
+      <form method="post" action="/clientes/{{ client.id }}/importar/{{ what }}" enctype="multipart/form-data">
+        <label for="imp-{{ what }}">Archivo de {{ label }} (Excel o CSV)</label>
+        <input id="imp-{{ what }}" type="file" name="archivo" accept=".xlsx,.xlsm,.csv,.txt" required style="width:100%">
+        <p class="help">Actualiza lo que ya existe y agrega lo nuevo. Queda en el registro.</p>
+        <button class="primary sm" style="margin-top:8px">Importar</button>
+      </form>
+    </div>
+  </details>
+</div>
+{%- endmacro %}
+{% block content %}
+{% set activos = client.employees|selectattr('active')|list|length %}
+<div class="page-head">
+  <div class="titles">
+    <div class="crumbs"><a href="/clientes">Clientes</a><span>/</span><span>{{ client.name }}</span></div>
+    <h1>{{ client.name }} {% if not client.active %}<span class="badge b-neutral" style="vertical-align:middle">Inactivo</span>{% endif %}</h1>
+    <p class="sub">{% if client.cuit %}CUIT {{ client.cuit }} · {% endif %}{{ activos }} empleado{{ '' if activos == 1 else 's' }} activo{{ '' if activos == 1 else 's' }}{% if client.payroll_system %} · {{ client.payroll_system }}{% endif %}</p>
+  </div>
+  <div class="page-actions">
+    <form method="post" action="/clientes/{{ client.id }}/periodos" class="row" style="gap:6px" aria-label="Abrir un mes">
+      <select name="mes" aria-label="Mes">{% for m in range(1, 13) %}<option value="{{ m }}" {{ 'selected' if m == today.month }}>{{ MESES[m] }}</option>{% endfor %}</select>
+      <input name="anio" type="number" min="2000" max="2100" value="{{ today.year }}" style="width:88px" aria-label="Año">
+      <button class="primary">Abrir mes</button>
+    </form>
+    <a class="btn" href="/clientes/{{ client.id }}/editar">Editar datos</a>
+  </div>
+</div>
+
+<nav class="tabs" aria-label="Secciones del cliente">
+  {% for k, lbl, n in [('datos','Datos', None),('periodos','Liquidaciones', periods|length),('empleados','Nómina', activos),('conceptos','Conceptos', client.concepts|selectattr('active')|list|length),('escalas','Escalas', scales|length),('accesos','Accesos y sindicatos', client.accesses|length + client.unions|length),('documentos','Planilla de trabajo', None)] %}
+  <a href="?tab={{ k }}" class="{{ 'active' if tab == k }}" {{ 'aria-current="page"' if tab == k }}>{{ lbl }}{% if n is not none %}<span class="count">{{ n }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+
+{% if tab == 'datos' %}
+<div class="grid cols-2">
+  <section class="panel">
+    <div class="row" style="margin-bottom:8px"><h2 style="margin:0">Empresa</h2><div class="spacer"></div><a class="btn sm" href="/clientes/{{ client.id }}/editar">Editar</a></div>
+    <table class="kv">
+      <tr><th>Razón social</th><td>{{ client.legal_name or '—' }}</td></tr>
+      <tr><th>CUIT</th><td class="tabular">{{ client.cuit or '—' }}</td></tr>
+      <tr><th>Correos</th><td>{{ client.contact_emails or '—' }}</td></tr>
+      <tr><th>Carpeta Drive</th><td style="overflow-wrap:anywhere">{% if client.drive_folder_url %}<a href="{{ client.drive_folder_url }}" target="_blank" rel="noopener">Abrir carpeta ↗</a>{% else %}—{% endif %}</td></tr>
+      <tr><th>Notas</th><td>{{ client.notes or '—' }}</td></tr>
+    </table>
+  </section>
+  <section class="panel">
+    <h2>Sistema y correo de cierre</h2>
+    <table class="kv">
+      <tr><th>Sistema</th><td>{{ client.payroll_system or '—' }}</td></tr>
+      <tr><th>Código de empresa</th><td>{{ client.payroll_company_code or '—' }}</td></tr>
+      <tr><th>Notas</th><td>{{ client.payroll_notes or '—' }}</td></tr>
+      <tr><th>Columnas de novedades</th><td>{% if client.novedades_column_map %}{% for k, v in client.novedades_column_map.items() %}<span class="chip">{{ k }} → {{ v }}</span>{% endfor %}{% else %}Estándar{% endif %}</td></tr>
+      <tr><th>Asunto del correo</th><td>{{ client.email_subject_template or 'Estándar' }}</td></tr>
+    </table>
+  </section>
+</div>
+<section class="panel">
+  <div class="row">
+    <div style="flex:1;min-width:240px"><h2 style="margin:0 0 4px">{{ 'Desactivar cliente' if client.active else 'Cliente inactivo' }}</h2>
+      <p class="small muted" style="margin:0">{{ 'Deja de aparecer en el panel y no se le abren meses nuevos. Su historial se conserva y se puede reactivar.' if client.active else 'No aparece en el panel. Reactivalo para volver a liquidarlo.' }}</p></div>
+    <form method="post" action="/clientes/{{ client.id }}/activo"
+      {% if client.active %}data-confirm="{{ client.name }} va a dejar de aparecer en el panel y no se le van a abrir meses nuevos. El historial queda guardado." data-confirm-title="Desactivar {{ client.name }}" data-confirm-ok="Desactivar" data-confirm-danger{% endif %}>
+      <button class="{{ 'danger' if client.active else 'ok' }}">{{ 'Desactivar cliente' if client.active else 'Reactivar cliente' }}</button>
+    </form>
+  </div>
+</section>
+
+{% elif tab == 'periodos' %}
+<section class="panel flush" data-table id="tabla-periodos">
+  <div class="panel-head"><h2>Liquidaciones</h2><span class="hint">Cada mes, con su estado y en qué paso está.</span></div>
+  <div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th data-sort="text">Mes</th><th data-sort="text">Estado</th><th>Paso actual</th><th>Avance</th><th data-sort="date">Cerrado</th><th class="actions"></th></tr></thead>
+    <tbody>
+    {% for p in periods %}
+    {% set st = workflow.period_status(p) %}{% set cur = workflow.current_stage(p) %}{% set pg = workflow.progress(p) %}
+    <tr data-href="/periodos/{{ p.id }}" style="cursor:pointer">
+      <td class="primary-cell" data-value="{{ p.year }}{{ '%02d'|format(p.month) }}"><a class="co-name" href="/periodos/{{ p.id }}">{{ MESES[p.month] }} {{ p.year }}</a></td>
+      <td data-label="Estado"><span class="badge b-{{ st }}">{{ PERIOD_STATUS_LABELS[st] }}</span></td>
+      <td data-label="Paso">{{ STAGE_BY_KEY[cur.key].title if cur else '—' }}</td>
+      <td data-label="Avance" style="width:170px"><div class="row" style="gap:8px;flex-wrap:nowrap;width:100%"><div class="progress" style="flex:1"><div style="width:{{ pg }}%"></div></div><span class="small muted tabular">{{ pg }}%</span></div></td>
+      <td data-label="Cerrado" class="small muted nowrap">{{ p.closed_at|fechahora or '—' }}</td>
+      <td class="actions"><a class="btn sm" href="/periodos/{{ p.id }}">Abrir</a></td>
+    </tr>
+    {% else %}{{ ui.empty('Todavía no hay meses abiertos', 'Usá "Abrir mes" arriba a la derecha.', 6) }}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+{% elif tab == 'empleados' %}
+<section class="panel flush" data-table id="tabla-nomina" data-page-size="50">
+  <div class="panel-head"><h2>Nómina</h2><span class="hint">{{ activos }} activos de {{ client.employees|length }}</span><div class="spacer"></div>{{ import_box('empleados', 'nómina') }}</div>
+  {{ ui.toolbar('Buscar por legajo, nombre, CUIL o categoría', [('estado', 'Estado', [('activo', 'Activos'), ('baja', 'De baja')])]) }}
+  <div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th data-sort="num">Legajo</th><th data-sort="text">Apellido y nombre</th><th>CUIL</th><th data-sort="text">Categoría</th><th data-sort="date">Ingreso</th><th data-sort="text">Sindicato</th><th class="actions"></th></tr></thead>
+    <tbody>
+    {% for e in client.employees %}
+    <tr class="{{ '' if e.active else 'inactive' }}" data-estado="{{ 'activo' if e.active else 'baja' }}">
+      <td data-label="Legajo" class="tabular">{{ e.legajo }}</td>
+      <td class="primary-cell"><strong>{{ e.full_name }}</strong>{% if not e.active %} <span class="badge b-neutral">De baja</span>{% endif %}</td>
+      <td data-label="CUIL" class="tabular nowrap">{{ e.cuil or '—' }}</td><td data-label="Categoría">{{ e.category or '—' }}</td>
+      <td data-label="Ingreso" class="nowrap">{{ e.hire_date|fecha or '—' }}</td><td data-label="Sindicato">{{ e.union_name or '—' }}</td>
+      <td class="actions"><form method="post" action="/clientes/{{ client.id }}/empleados/{{ e.id }}/activo" class="inline"
+        {% if e.active %}data-confirm="{{ e.full_name }} (legajo {{ e.legajo }}) deja de tomarse en cuenta en las próximas validaciones y preliquidaciones. Se puede reactivar." data-confirm-title="Dar de baja" data-confirm-ok="Dar de baja" data-confirm-danger{% endif %}>
+        <button class="link subtle">{{ 'Dar de baja' if e.active else 'Reactivar' }}</button></form></td>
+    </tr>
+    {% else %}{{ ui.empty('Todavía no hay empleados', 'Importalos desde la plantilla o agregalos abajo.', 7) }}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ ui.pager() }}
+</section>
+<section class="panel">
+  <h2>Agregar empleado</h2>
+  <form method="post" action="/clientes/{{ client.id }}/empleados">
+    <div class="form-grid">
+      <div class="field"><label for="e-leg" class="req">Legajo</label><input id="e-leg" name="legajo" required inputmode="numeric"></div>
+      <div class="field span-2"><label for="e-nom" class="req">Apellido y nombre</label><input id="e-nom" name="full_name" required placeholder="Pérez, Juan"></div>
+      <div class="field"><label for="e-cuil">CUIL</label><input id="e-cuil" name="cuil" inputmode="numeric" placeholder="20-12345678-9" pattern="[0-9.\- ]{11,14}" title="11 números, con o sin guiones"></div>
+      <div class="field"><label for="e-cat">Categoría</label><input id="e-cat" name="category" list="e-cats"><datalist id="e-cats">{% for c in client.employees|map(attribute='category')|select|unique %}<option value="{{ c }}">{% endfor %}</datalist></div>
+      <div class="field"><label for="e-sin">Sindicato</label><input id="e-sin" name="union_name" list="e-sins"><datalist id="e-sins">{% for u in all_unions %}<option value="{{ u.name }}">{% endfor %}</datalist></div>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="primary">Agregar empleado</button></div>
+  </form>
+</section>
+
+{% elif tab == 'conceptos' %}
+<section class="panel flush" data-table id="tabla-conceptos">
+  <div class="panel-head"><h2>Tabla de conceptos</h2><div class="spacer"></div>{{ import_box('conceptos', 'conceptos') }}</div>
+  <div class="panel-body" style="padding-bottom:0"><p class="small muted">Los códigos de la planilla de novedades se interpretan solo con esta tabla. La forma de cálculo define cómo se arma la preliquidación. Un concepto "informativo" no lleva importe.</p></div>
+  {{ ui.toolbar('Buscar por código o descripción', [('clase', 'Clase', CONCEPTO_CLASES.items()|list), ('estado', 'Estado', [('activo', 'Activos'), ('inactivo', 'Inactivos')])]) }}
+  <div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th>Código</th><th>Sistema</th><th>Descripción</th><th>Tipo</th><th>Clase</th><th>Cálculo</th><th class="num">Divisor</th><th class="num">Factor</th><th class="num">Valor / %</th><th class="actions"></th></tr></thead>
+    <tbody>
+    {% for c in client.concepts %}
+    <tr class="{{ '' if c.active else 'inactive' }}" data-clase="{{ c.concept_class }}" data-estado="{{ 'activo' if c.active else 'inactivo' }}">
+      <td class="primary-cell"><strong class="mono">{{ c.code }}</strong>{% if c.automatic %} <span class="chip" data-tip="Se aplica a todos los empleados">Automático</span>{% endif %}</td>
+      <td data-label="Sistema" class="mono">{{ c.system_code or '—' }}</td><td data-label="Descripción">{{ c.description }}</td>
+      <td data-label="Tipo">{{ NOVEDAD_TIPOS.get(c.novedad_tipo, c.novedad_tipo) }}</td><td data-label="Clase">{{ CONCEPTO_CLASES.get(c.concept_class) }}</td>
+      <td data-label="Cálculo" class="small" style="max-width:220px">{{ CALC_MODOS.get(c.calc_mode, c.calc_mode) }}</td><td data-label="Divisor" class="num">{{ c.divisor or '—' }}</td><td data-label="Factor" class="num">{{ c.factor }}</td>
+      <td data-label="Valor / %" class="num">{{ c.unit_value|money if c.unit_value is not none else (c.percentage ~ ' %' if c.percentage is not none else '—') }}</td>
+      <td class="actions"><div class="row">
+        <button type="button" class="link" data-edit-row="edit-c{{ c.id }}" aria-expanded="false" aria-controls="edit-c{{ c.id }}">Editar</button>
+        <form method="post" action="/clientes/{{ client.id }}/conceptos/{{ c.id }}/activo" class="inline"
+          {% if c.active %}data-confirm="El código {{ c.code }} deja de reconocerse en las novedades nuevas. Se puede volver a activar." data-confirm-title="Desactivar concepto" data-confirm-ok="Desactivar" data-confirm-danger{% endif %}>
+          <button class="link subtle">{{ 'Desactivar' if c.active else 'Activar' }}</button></form></div></td>
+    </tr>
+    <tr class="edit-row" id="edit-c{{ c.id }}" hidden><td colspan="10" style="background:var(--surface-2);padding:16px 20px">{% with concept=c %}{% include "_concept_form.html" %}{% endwith %}</td></tr>
+    {% else %}{{ ui.empty('Todavía no hay conceptos', 'Importalos desde la plantilla o agregalos abajo.', 10) }}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+<section class="panel">
+  <h2>Agregar concepto</h2>
+  {% with concept=None %}{% include "_concept_form.html" %}{% endwith %}
+</section>
+
+{% elif tab == 'escalas' %}
+<section class="panel flush" data-table id="tabla-escalas">
+  <div class="panel-head"><h2>Escalas salariales</h2><span class="hint">La más reciente de cada categoría es la que se usa.</span><div class="spacer"></div>{{ import_box('escalas', 'escalas') }}</div>
+  {{ ui.toolbar('Buscar categoría') }}
+  <div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th data-sort="text">Categoría</th><th data-sort="num">Vigencia desde</th><th class="num" data-sort="num">Básico</th><th>Origen</th></tr></thead>
+    <tbody>
+    {% for s in scales %}
+    <tr><td class="primary-cell"><strong>{{ s.category }}</strong></td><td data-label="Vigencia" data-value="{{ s.valid_year }}{{ '%02d'|format(s.valid_month) }}" class="tabular">{{ '%02d'|format(s.valid_month) }}/{{ s.valid_year }}</td>
+      <td data-label="Básico" class="num">$ {{ s.amount|money }}</td><td data-label="Origen" class="small muted">{{ s.source or '—' }}</td></tr>
+    {% else %}{{ ui.empty('Sin escalas cargadas', 'Cargá la escala de cada categoría para poder preliquidar.', 4) }}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+<section class="panel">
+  <h2>Agregar o actualizar una escala</h2>
+  <form method="post" action="/clientes/{{ client.id }}/escalas">
+    <div class="form-grid">
+      <div class="field"><label for="s-cat" class="req">Categoría</label><input id="s-cat" name="category" required list="cats"><datalist id="cats">{% for e in client.employees|map(attribute='category')|select|unique %}<option value="{{ e }}">{% endfor %}</datalist></div>
+      <div class="field"><label for="s-amt" class="req">Básico</label><input id="s-amt" name="amount" required inputmode="decimal" placeholder="850000,00" data-money aria-describedby="s-amt-h"><span class="help" id="s-amt-h">Con coma para los centavos, por ejemplo 850000,00.</span></div>
+      <div class="field"><label for="s-vig" class="req">Vigente desde</label><input id="s-vig" name="vigencia" required placeholder="{{ '%02d'|format(today.month) }}/{{ today.year }}" value="{{ '%02d'|format(today.month) }}/{{ today.year }}" pattern="\d{1,2}/\d{4}" title="Mes y año: mm/aaaa" aria-describedby="s-vig-h"><span class="help" id="s-vig-h">Mes y año, por ejemplo 12/2026.</span></div>
+      <div class="field"><label for="s-src">Origen o acuerdo</label><input id="s-src" name="source" placeholder="Acuerdo paritario …"></div>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="primary">Guardar escala</button></div>
+  </form>
+</section>
+
+{% elif tab == 'accesos' %}
+<div class="grid cols-2">
+  <section class="panel flush">
+    <div class="panel-head"><h2>Accesos a sistemas externos</h2></div>
+    <div class="panel-body" style="padding-bottom:4px"><p class="small muted">No se guardan contraseñas. Anotá dónde está guardada cada credencial, por ejemplo el nombre de la entrada en tu gestor de contraseñas.</p></div>
+    <div class="table-wrap">
+    <table class="responsive">
+      <thead><tr><th>Sistema</th><th>Usuario</th><th>Credencial en</th><th class="actions"></th></tr></thead>
+      <tbody>
+      {% for a in client.accesses %}
+      <tr><td class="primary-cell">{% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener">{{ a.system }} ↗</a>{% else %}<strong>{{ a.system }}</strong>{% endif %}{% if a.notes %}<span class="sub">{{ a.notes }}</span>{% endif %}</td>
+        <td data-label="Usuario">{{ a.username or '—' }}</td><td data-label="Credencial en">{{ a.credential_ref or '—' }}</td>
+        <td class="actions"><form method="post" action="/clientes/{{ client.id }}/accesos/{{ a.id }}/borrar" class="inline" data-confirm="Se quita el acceso a {{ a.system }} de esta ficha. Queda anotado en el registro." data-confirm-title="Quitar acceso" data-confirm-ok="Quitar" data-confirm-danger><button class="link subtle">Quitar</button></form></td></tr>
+      {% else %}{{ ui.empty('Sin accesos cargados', '', 4) }}{% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="panel-body" style="border-top:1px solid var(--border)">
+      <h3 style="margin-top:0">Agregar acceso</h3>
+      <form method="post" action="/clientes/{{ client.id }}/accesos">
+        <div class="form-grid">
+          <div class="field span-2"><label for="a-sys" class="req">Sistema</label><input id="a-sys" name="system" required list="a-sistemas" placeholder="E-sueldos, ARCA, portal sindical…"><datalist id="a-sistemas"><option value="E-sueldos"><option value="ARCA"></datalist></div>
+          <div class="field span-2"><label for="a-url">Enlace</label><input id="a-url" name="url" inputmode="url" placeholder="https://…"></div>
+          <div class="field"><label for="a-usr">Usuario</label><input id="a-usr" name="username" autocomplete="off"></div>
+          <div class="field"><label for="a-ref">Credencial guardada en</label><input id="a-ref" name="credential_ref" placeholder="Gestor: Cliente · ARCA"></div>
+          <div class="field span-2"><label for="a-not">Notas</label><input id="a-not" name="notes"></div>
+        </div>
+        <div class="row" style="margin-top:14px"><button class="primary">Agregar acceso</button></div>
+      </form>
+    </div>
+  </section>
+  <section class="panel flush">
+    <div class="panel-head"><h2>Sindicatos</h2></div>
+    <div class="table-wrap">
+    <table class="responsive">
+      <thead><tr><th>Sindicato</th><th>Nro. de afiliación</th><th>Formato</th><th class="actions"></th></tr></thead>
+      <tbody>
+      {% for cu in client.unions %}
+      <tr><td class="primary-cell"><strong>{{ cu.union.name }}</strong></td><td data-label="Nro." class="tabular">{{ cu.member_number or '—' }}</td><td data-label="Formato">{{ cu.union.import_format|capitalize if cu.union.import_format else '—' }}</td>
+        <td class="actions"><form method="post" action="/clientes/{{ client.id }}/sindicatos/{{ cu.id }}/borrar" class="inline" data-confirm="{{ client.name }} deja de tener asociado {{ cu.union.name }}. Queda anotado en el registro." data-confirm-title="Quitar sindicato" data-confirm-ok="Quitar" data-confirm-danger><button class="link subtle">Quitar</button></form></td></tr>
+      {% else %}{{ ui.empty('Sin sindicatos asociados', 'Si el personal está fuera de convenio, no hace falta cargar nada.', 4) }}{% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="panel-body" style="border-top:1px solid var(--border)">
+      <h3 style="margin-top:0">Asociar sindicato</h3>
+      <form method="post" action="/clientes/{{ client.id }}/sindicatos">
+        <div class="form-grid">
+          <div class="field span-2"><label for="u-nom" class="req">Sindicato</label><input id="u-nom" name="union_name" required list="unions"><datalist id="unions">{% for u in all_unions %}<option value="{{ u.name }}">{% endfor %}</datalist></div>
+          <div class="field"><label for="u-nro">Nro. de afiliación o empresa</label><input id="u-nro" name="member_number"></div>
+          <div class="field"><label for="u-fmt">Formato</label><select id="u-fmt" name="import_format" aria-describedby="u-fmt-h"><option value="">—</option><option value="excel">Excel</option><option value="txt">TXT</option><option value="portal">Portal</option></select><span class="help" id="u-fmt-h">Solo si el sindicato es nuevo.</span></div>
+        </div>
+        <div class="row" style="margin-top:14px"><button class="primary">Asociar sindicato</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+
+{% elif tab == 'documentos' %}
+<section class="panel flush">
+  <div class="panel-head"><h2>Planilla de trabajo del cliente</h2></div>
+  <div class="panel-body">
+    <p class="small muted">En cada mes se genera una copia de esta planilla con la pestaña del mes agregada. El original nunca se modifica.
+      {% if client.drive_folder_url %}La sincronización con <a href="{{ client.drive_folder_url }}" target="_blank" rel="noopener">la carpeta de Drive</a> todavía no está conectada.{% endif %}</p>
+    <form method="post" action="/clientes/{{ client.id }}/planilla" enctype="multipart/form-data" class="dropzone">
+      <label for="pl-arch">Subí la planilla de trabajo (Excel)</label>
+      <input id="pl-arch" type="file" name="archivo" accept=".xlsx,.xlsm" required>
+      <button class="primary">{{ ui.icon('upload') }} Cargar nueva versión</button>
+    </form>
+  </div>
+  <div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th>Archivo</th><th>Versión</th><th>Cargado</th><th>Por</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for d in work_docs %}
+    <tr class="{{ 'inactive' if d.superseded }}"><td class="primary-cell"><a href="/documentos/{{ d.id }}">{{ ui.icon('download', 'ico') }} {{ d.filename }}</a></td><td data-label="Versión">v{{ d.version }}</td><td data-label="Cargado" class="nowrap">{{ d.created_at|fechahora }}</td><td data-label="Por">{{ d.uploaded_by }}</td>
+      <td data-label="Estado"><span class="badge {{ 'b-neutral' if d.superseded else 'b-ok' }}">{{ 'Reemplazada' if d.superseded else 'Vigente' }}</span></td></tr>
+    {% else %}{{ ui.empty('Sin planilla cargada', '', 5) }}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

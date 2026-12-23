@@ -1,0 +1,10 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="panel"><h2>Controles contra meses anteriores · diciembre 2026</h2>
+  <table><thead><tr><th></th><th>Empresa</th><th>Detalle</th><th>Comparado con</th></tr></thead>
+    <tr class="alert-row error"><td><span class="badge b-error">error</span></td><td>Café Plaza</td><td>Martina Aguirre: 31 días de maternidad + 2 días de vacaciones informadas en noviembre que siguen en curso</td><td>11/2026</td></tr>
+    <tr class="alert-row advertencia"><td><span class="badge b-advertencia">advertencia</span></td><td>Panadería La Espiga</td><td>Lucía Acosta: segunda vez con 14 días de vacaciones en el año (ya tomó 14 en enero)</td><td>01/2026</td></tr>
+    <tr class="alert-row advertencia"><td><span class="badge b-advertencia">advertencia</span></td><td>Ferretería El Tornillo</td><td>Leandro Uriarte figura en las novedades pero tiene baja el 20/12</td><td>Nómina</td></tr>
+    <tr class="alert-row advertencia"><td><span class="badge b-advertencia">advertencia</span></td><td>Transportes del Sur</td><td>Legajo 16 en la planilla del cliente sin alta en la nómina (¿empleado nuevo?)</td><td>Nómina</td></tr>
+    <tr class="alert-row info"><td><span class="badge b-info">info</span></td><td>Transportes del Sur</td><td>Horas extra totales: 20 (promedio de los últimos 6 meses: 31)</td><td>Últimos 6 meses</td></tr></table></div>
+{% endblock %}

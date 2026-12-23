@@ -1,0 +1,36 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="cards">
+  <div class="card"><div class="n">4</div><div class="l">Mails de novedades hoy</div></div>
+  <div class="card"><div class="n" style="color:var(--ok)">4</div><div class="l">Clientes identificados</div></div>
+  <div class="card"><div class="n">3</div><div class="l">Etapas abiertas solas</div></div>
+  <div class="card"><div class="n" style="color:var(--warn)">2</div><div class="l">Respuestas de clientes sin leer</div></div>
+</div>
+<div class="split">
+<div class="panel">
+  <div class="row"><h2>Novedades recibidas</h2><div class="spacer"></div><a class="btn" href="/demo/descargas">Guardar adjuntos en mis carpetas</a><span class="small muted">Casilla del estudio · revisada hace 2 min</span></div>
+  <div class="mail-list">
+    <div class="mail unread"><div class="avatar">TS</div><div>rrhh@transportesdelsur<br><span class="badge b-ok">Transportes del Sur</span></div>
+      <div>Novedades diciembre<div class="small muted">📎 Novedades_12-2026.xlsx · 5 novedades leídas · sin errores</div><div class="small" style="color:var(--ok)">✓ Etapa 1 abierta y validada automáticamente</div></div><div class="small muted">Hoy 09:12</div></div>
+    <div class="mail unread"><div class="avatar">FC</div><div>contacto@farmaciacentral<br><span class="badge b-ok">Farmacia Central</span></div>
+      <div>Te paso lo de este mes<div class="small muted">📎 novedades dic.xlsx · 2 novedades leídas</div><div class="small" style="color:var(--ok)">✓ Etapa 1 abierta y validada automáticamente</div></div><div class="small muted">Hoy 08:47</div></div>
+    <div class="mail"><div class="avatar">EN</div><div>socios@estudionorte<br><span class="badge b-ok">Estudio Contable Norte</span></div>
+      <div>Novedades<div class="small muted">📎 Planilla.xlsx · 3 novedades</div><div class="small" style="color:var(--err)">⚠ 2 errores: legajo 9 no existe, código HX desconocido · <a href="/demo/errores">Corregir</a></div></div><div class="small muted">Ayer 18:30</div></div>
+    <div class="mail"><div class="avatar">?</div><div>maria.gomez@gmail.com<br><span class="badge b-advertencia">Sin identificar</span></div>
+      <div>Planilla<div class="small muted">📎 sueldos.xlsx · el remitente no corresponde a ningún cliente</div><div class="small"><button class="link">Asignar a un cliente</button></div></div><div class="small muted">Ayer 11:05</div></div>
+  </div>
+</div>
+<div class="panel">
+  <h2>Respuestas de clientes al cierre <span class="chip e">#30</span></h2>
+  <div class="mail-list">
+    <div class="mail unread"><div class="avatar">PE</div><div>Panadería La Espiga</div><div>RE: Panadería La Espiga - Recibos 11/2026<div class="small muted">"Maru, ¿el recibo de Pablo incluye las horas extra?"</div><span class="badge b-advertencia">Pendiente de respuesta</span></div><div class="small muted">Hoy 10:02</div></div>
+    <div class="mail unread"><div class="avatar">CP</div><div>Café Plaza</div><div>RE: Café Plaza - Recibos 11/2026<div class="small muted">"Gracias! Una consulta por el F.931..."</div><span class="badge b-advertencia">Pendiente de respuesta</span></div><div class="small muted">Ayer 16:40</div></div>
+  </div>
+  <h3>Cómo identifica al cliente</h3>
+  <table><tr><th>Regla</th><th>Ejemplo</th></tr>
+    <tr><td>Remitente registrado en el cliente</td><td>rrhh@transportesdelsur.example → Transportes del Sur</td></tr>
+    <tr><td>CUIT o nombre en el asunto</td><td>"Novedades 30-71000003-3"</td></tr>
+    <tr><td>Planilla con legajos conocidos</td><td>3 de 3 legajos coinciden con Farmacia Central</td></tr></table>
+</div>
+</div>
+{% endblock %}

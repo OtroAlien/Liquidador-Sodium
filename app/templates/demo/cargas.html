@@ -1,0 +1,19 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="cards">
+  <div class="card"><div class="n">6</div><div class="l">Empleados cruzados</div></div>
+  <div class="card"><div class="n" style="color:var(--ok)">5</div><div class="l">Coinciden</div></div>
+  <div class="card"><div class="n" style="color:var(--err)">1</div><div class="l">Con diferencias</div></div>
+  <div class="card"><div class="n">$ 2.104.380,40</div><div class="l">Total F.931 a pagar</div></div>
+</div>
+<div class="panel">
+  <h2>F.931 vs. liquidación · Transportes del Sur · 12/2026</h2>
+  <table><thead><tr><th>CUIL</th><th>Empleado</th><th class="num">Rem. liquidación</th><th class="num">Rem. F.931</th><th class="num">Aportes liq.</th><th class="num">Aportes F.931</th><th></th></tr></thead>
+    <tr><td>20-31000010-1</td><td>Fernández, Hugo</td><td class="num">1.678.500,00</td><td class="num">1.678.500,00</td><td class="num">235.000,00</td><td class="num">235.000,00</td><td><span class="badge b-ok">OK</span></td></tr>
+    <tr><td>20-31000011-2</td><td>García, Matías</td><td class="num">1.537.000,00</td><td class="num">1.537.000,00</td><td class="num">215.180,00</td><td class="num">215.180,00</td><td><span class="badge b-ok">OK</span></td></tr>
+    <tr class="diff"><td>20-31000013-4</td><td>Ibáñez, Raúl</td><td class="num">825.000,00</td><td class="num">990.000,00</td><td class="num">115.500,00</td><td class="num">138.600,00</td><td><span class="badge b-error">Diferencia</span></td></tr>
+    <tr><td>27-31000012-3</td><td>Herrera, Silvia</td><td class="num">1.050.000,00</td><td class="num">1.050.000,00</td><td class="num">147.000,00</td><td class="num">147.000,00</td><td><span class="badge b-ok">OK</span></td></tr></table>
+  <div class="flash error" style="margin-top:12px">Legajo 13: el F.931 no descontó los 5 días de licencia sin goce. Revisar los días trabajados informados en el Libro de Sueldos Digital.</div>
+  <p class="small muted">Descarga desde ARCA con el usuario del cliente (desde la bóveda) y cruce empleado por empleado. Este punto queda frenado hasta la segunda aprobación.</p>
+</div>
+{% endblock %}

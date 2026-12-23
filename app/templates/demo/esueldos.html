@@ -1,0 +1,51 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="split">
+<div class="panel">
+  <div class="row"><h2>Robot E-sueldos · Transportes del Sur · 12/2026</h2><div class="spacer"></div><span class="badge b-en_proceso">En ejecución</span></div>
+  <div class="log">
+    <div><span class="t">10:01:05</span> <span class="ok">✓</span> Ingreso a E-sueldos con la cuenta del estudio (credencial desde la bóveda)</div>
+    <div><span class="t">10:01:12</span> <span class="ok">✓</span> Empresa encontrada: EMP-002 Transportes del Sur SRL</div>
+    <div><span class="t">10:01:20</span> <span class="ok">✓</span> Escala Camioneros 12/2026 cargada en E-sueldos</div>
+    <div><span class="t">10:01:31</span> <span class="ok">✓</span> Planilla de carga masiva generada (5 novedades) y subida</div>
+    <div><span class="t">10:02:04</span> <span class="ok">✓</span> Liquidación ejecutada</div>
+    <div><span class="t">10:02:40</span> <span class="ok">✓</span> Descargados: resultado por concepto, libro ley, recibos PDF (6)</div>
+    <div><span class="t">10:02:41</span> <span class="ok">✓</span> Comparación con la preliquidación: 30 conceptos, sin diferencias</div>
+    <div><span class="t">10:02:41</span> <span class="warn">⏸</span> Esperando aprobación de Maru</div>
+  </div>
+  <h3>Planilla de carga masiva generada <span class="chip r">#5</span></h3>
+  <table><thead><tr><th>Empresa</th><th>Legajo</th><th>Concepto E-sueldos</th><th class="num">Cantidad</th><th class="num">Importe</th></tr></thead>
+    <tr><td>EMP-002</td><td>10</td><td>300 Horas extra 50%</td><td class="num">12</td><td></td></tr>
+    <tr><td>EMP-002</td><td>11</td><td>300 Horas extra 50%</td><td class="num">8</td><td></td></tr>
+    <tr><td>EMP-002</td><td>12</td><td>400 Premio no remunerativo</td><td></td><td class="num">80.000,00</td></tr>
+    <tr><td>EMP-002</td><td>13</td><td>200 Licencia sin goce</td><td class="num">5</td><td></td></tr>
+    <tr><td>EMP-002</td><td>15</td><td>240 Licencia por estudio</td><td class="num">2</td><td></td></tr></table>
+  <p><button class="primary" disabled>Descargar planilla para E-sueldos</button></p>
+</div>
+<div>
+<div class="panel">
+  <h2>Escala no cargada en E-sueldos <span class="chip r">#6</span></h2>
+  <p><span class="badge b-advertencia">Librería Alfa</span> La escala de SEFA 12/2026 no figura en E-sueldos. Se pidió la actualización y el flujo queda en espera.</p>
+  <pre class="mail">Para: soporte E-sueldos
+Asunto: Actualización de escala SEFA 12/2026
+
+Buenos días, ¿podrían cargar la escala de SEFA vigente desde 12/2026?
+Adjuntamos el acuerdo. Muchas gracias.</pre>
+  <div class="log">
+    <div><span class="t">15/12 11:20</span> <span class="ok">✓</span> Mail enviado a E-sueldos</div>
+    <div><span class="t">16/12 09:00</span> <span class="warn">…</span> Sin respuesta: recordatorio programado para mañana</div>
+    <div><span class="t">—</span> Al confirmarse la escala, el flujo se retoma solo</div>
+  </div>
+</div>
+<div class="panel">
+  <h2>Libro ley vs. liquidación <span class="chip r">#8</span></h2>
+  <table><thead><tr><th>Legajo</th><th class="num">Libro ley</th><th class="num">Liquidación</th><th></th></tr></thead>
+    <tr><td>10 Fernández</td><td class="num">1.678.500,00</td><td class="num">1.678.500,00</td><td><span class="badge b-ok">OK</span></td></tr>
+    <tr><td>11 García</td><td class="num">1.537.000,00</td><td class="num">1.537.000,00</td><td><span class="badge b-ok">OK</span></td></tr>
+    <tr><td>12 Herrera</td><td class="num">1.050.000,00</td><td class="num">1.050.000,00</td><td><span class="badge b-ok">OK</span></td></tr>
+    <tr><td>13 Ibáñez</td><td class="num">825.000,00</td><td class="num">825.000,00</td><td><span class="badge b-ok">OK</span></td></tr></table>
+  <p class="small muted">Libro descargado de E-sueldos y comparado empleado por empleado y concepto por concepto.</p>
+</div>
+</div>
+</div>
+{% endblock %}

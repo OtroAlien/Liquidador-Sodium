@@ -1,0 +1,14 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="wizard"><div class="done">1. Subir planilla borrador</div><div class="done">2. Empresa</div><div class="cur">3. Nómina, códigos y escala</div><div>4. Sindicatos y accesos</div><div>5. Confirmar</div></div>
+<div class="panel">
+  <h2>Detectado en "Borrador Kiosco Las Flores.xlsx"</h2>
+  <div class="split">
+    <div><h3>Empresa</h3><table><tr><th>Nombre</th><td>Kiosco Las Flores (ficticia)</td></tr><tr><th>CUIT</th><td>30-71000099-9</td></tr><tr><th>Convenio</th><td>Comercio</td></tr><tr><th>Código E-sueldos</th><td>EMP-061</td></tr></table>
+      <h3>Nómina (4 empleados)</h3><table><tr><td>1</td><td>Medina, Lorena</td><td>Vendedor A</td></tr><tr><td>2</td><td>Navarro, Ezequiel</td><td>Vendedor B</td></tr><tr><td>3</td><td>Olmos, Carla</td><td>Cajero A</td></tr><tr><td>4</td><td>Pérez, Damián</td><td>Maestranza</td></tr></table></div>
+    <div><h3>Tabla de códigos (pestaña "Códigos")</h3><table><tr><td>VAC</td><td>Vacaciones</td><td><span class="badge b-ok">Reconocido</span></td></tr><tr><td>LSG</td><td>Licencia sin goce</td><td><span class="badge b-ok">Reconocido</span></td></tr><tr><td>PRES</td><td>Presentismo</td><td><span class="badge b-advertencia">Nuevo: definir cálculo</span></td></tr></table>
+      <h3>Escala</h3><p>Se usa la <strong>escala única de Comercio 12/2026</strong> (ya cargada). No hace falta cargarla otra vez.</p></div>
+  </div>
+  <p><button class="primary" disabled>Continuar</button> <span class="small muted">Tiempo estimado de alta: 5 minutos en vez de una tarde.</span></p>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Registro de operaciones{% endblock %}
+{% block content %}
+<div class="page-head"><div class="titles"><h1>Registro de operaciones</h1>
+  <p class="sub">Todo lo que se hizo en el sistema, quién y cuándo. Las últimas 500 operaciones{% if cliente %} de {{ names.get(cliente, cliente) }}{% endif %}. Nadie puede modificarlo desde la app.</p></div>
+  {% if cliente %}<div class="page-actions"><a class="btn" href="/auditoria">Ver todas las empresas</a></div>{% endif %}</div>
+{% set users = [] %}{% for u in entries|map(attribute='actor')|unique|sort %}{% set _ = users.append((u, u)) %}{% endfor %}
+{% set acts = [] %}{% for a in entries|map(attribute='action')|unique|sort %}{% set _ = acts.append((a, ACTION_LABELS.get(a, a))) %}{% endfor %}
+<div class="panel flush" data-table id="tabla-registro" data-page-size="50">
+  {{ ui.toolbar('Buscar en el registro', [('actor', 'Quién', users), ('accion', 'Qué', acts|sort(attribute=1))]) }}
+  <div class="table-wrap">
+  <table class="compact responsive">
+    <thead><tr><th data-sort="date">Fecha</th><th data-sort="text">Quién</th><th data-sort="text">Qué hizo</th><th>Empresa</th><th>Detalle</th></tr></thead>
+    <tbody>
+    {% for e in entries %}
+    <tr data-actor="{{ e.actor }}" data-accion="{{ e.action }}">
+      <td data-label="Fecha" class="nowrap tabular small">{{ e.created_at|fechahora }}</td>
+      <td data-label="Quién">{{ e.actor }}</td>
+      <td class="primary-cell">{% if e.action in ('login_fallido', 'etapa_error') %}<span class="badge b-error">{{ ACTION_LABELS.get(e.action, e.action) }}</span>{% elif e.action == 'etapa_aprobada' %}<span class="badge b-ok">{{ ACTION_LABELS.get(e.action, e.action) }}</span>{% else %}{{ ACTION_LABELS.get(e.action, e.action) }}{% endif %}</td>
+      <td data-label="Empresa">{% if e.client_id %}<a href="/auditoria?cliente={{ e.client_id }}">{{ names.get(e.client_id, e.client_id) }}</a>{% if e.period_id %} · <a class="small" href="/periodos/{{ e.period_id }}">ver mes</a>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td data-label="Detalle" class="small muted" style="overflow-wrap:anywhere;max-width:520px">{{ e.detail|detalle }}</td></tr>
+    {% else %}{{ ui.empty('Todavía no hay operaciones', '', 5) }}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ ui.pager() }}
+</div>
+{% endblock %}

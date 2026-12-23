@@ -1,0 +1,22 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="split">
+<div class="wa-frame">
+  <div class="small muted" style="text-align:center;margin-bottom:8px">Sodium Liquidaciones · hoy</div>
+  <div class="chat">
+    <div class="bubble wa">🟡 <strong>Transportes del Sur</strong> espera tu aprobación de la liquidación 12/2026. El sistema y E-sueldos coinciden en los 30 conceptos.<br><span class="small">Aprobar: liquidador…/periodos/2</span></div>
+    <div class="bubble wa">🔴 <strong>Farmacia Central</strong>: 2 diferencias entre E-sueldos y la preliquidación ($ 1.450,50). La IA ya propuso una causa.</div>
+    <div class="bubble wa-me">ok, la veo a la tarde</div>
+    <div class="bubble wa">📅 Mañana vence el pago del SAC de 42 empresas.</div>
+  </div>
+</div>
+<div class="panel"><h2>Qué avisa y a quién</h2>
+  <table><thead><tr><th>Evento</th><th>Maru</th><th>Sofi</th></tr></thead>
+    <tr><td>Empresa espera aprobación</td><td><span class="toggle"></span></td><td><span class="toggle off"></span></td></tr>
+    <tr><td>Error o diferencia</td><td><span class="toggle"></span></td><td><span class="toggle"></span></td></tr>
+    <tr><td>Vencimiento en 24 h</td><td><span class="toggle"></span></td><td><span class="toggle"></span></td></tr>
+    <tr><td>Respuesta de un cliente</td><td><span class="toggle"></span></td><td><span class="toggle off"></span></td></tr>
+    <tr><td>Resumen diario 8:00</td><td><span class="toggle off"></span></td><td><span class="toggle off"></span></td></tr></table>
+  <p class="small muted">Por la línea de WhatsApp de Sodium. Los avisos no incluyen montos individuales de sueldos.</p></div>
+</div>
+{% endblock %}

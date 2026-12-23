@@ -1,0 +1,33 @@
+{% extends "demo/_layout.html" %}
+{% block heading %}Jarvis · asistente de operaciones{% endblock %}
+{% block demo %}
+<div class="split" style="grid-template-columns:2fr 1fr">
+<div class="panel">
+  <div class="chat">
+    <div class="bubble me">¿Qué empresas no mandaron novedades este mes?</div>
+    <div class="bubble bot">Falta 1 de 7: <strong>Ferretería El Tornillo</strong>. Su último envío fue el 24/11. ¿Querés que le mande el recordatorio estándar?</div>
+    <div class="bubble me">Sí, mandalo</div>
+    <div class="bubble bot">Listo, el recordatorio quedó preparado. Como es el primer envío de este tipo, <strong>necesita tu aprobación</strong>. <button class="ok" disabled>Aprobar y enviar</button></div>
+    <div class="bubble me">Prepará la liquidación de Transportes del Sur</div>
+    <div class="bubble bot">Hecho hasta el primer control:<br>✓ 5 novedades validadas · ✓ escala Camioneros 12/2026 vigente · ✓ preliquidación generada · ✓ E-sueldos coincide en los 30 conceptos.<br>Queda <strong>esperando tu aprobación</strong>. <a href="/">Ver en el panel</a></div>
+    <div class="bubble me">Mostrame las diferencias de Farmacia Central</div>
+    <div class="bubble bot">Hay 2: legajo 102, horas extra ($ 1.450,00) y legajo 100, básico ($ 0,50). La causa probable es la base de horas extra con presentismo. <a href="/demo/ia">Ver el análisis</a></div>
+    <div class="bubble me">¿Qué falta para cerrar diciembre?</div>
+    <div class="bubble bot">1 finalizada, 3 esperan tu aprobación, 2 tienen errores y 1 no mandó novedades. Lo más urgente: el F.931 vence el 9/1 para 5 empresas.</div>
+  </div>
+  <div class="row" style="margin-top:14px"><div class="mock-input" style="flex:1">Escribile a Jarvis…</div><button class="primary" disabled>Enviar</button></div>
+</div>
+<div class="panel">
+  <h2>Lo que puede hacer</h2>
+  <ul class="small" style="line-height:1.9;padding-left:18px">
+    <li>Consultar el estado de cualquier empresa o período</li>
+    <li>Preparar liquidaciones hasta el punto de control</li>
+    <li>Revisar escalas y novedades pendientes</li>
+    <li>Explicar diferencias y errores</li>
+    <li>Preparar recordatorios y correos</li>
+  </ul>
+  <h3>Lo que nunca hace solo</h3>
+  <ul class="small" style="line-height:1.9;padding-left:18px"><li>Aprobar etapas</li><li>Enviar mails sin aprobación</li><li>Modificar liquidaciones</li></ul>
+</div>
+</div>
+{% endblock %}

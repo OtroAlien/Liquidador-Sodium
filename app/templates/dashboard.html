@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Panel{% endblock %}
+{% block content %}
+{% set en_marcha = counter['pendiente'] + counter['en_proceso'] + counter['pausada'] %}
+{% set sin_novedades = rows|selectattr('stage')|selectattr('stage.key', 'equalto', 'novedades')|list|length %}
+<div class="page-head">
+  <div class="titles">
+    <h1>{{ MESES[month] }} {{ year }}</h1>
+    <p class="sub">{{ total_clients }} empresa{{ '' if total_clients == 1 else 's' }} activa{{ '' if total_clients == 1 else 's' }}{% if sin_novedades %} · {{ sin_novedades }} esperando novedades{% endif %}. Primero aparece lo que te necesita a vos.</p>
+  </div>
+  <form method="get" class="page-actions" aria-label="Elegir mes">
+    <select name="mes" aria-label="Mes">{% for m in range(1, 13) %}<option value="{{ m }}" {{ 'selected' if m == month }}>{{ MESES[m] }}</option>{% endfor %}</select>
+    <input name="anio" type="number" min="2000" max="2100" value="{{ year }}" style="width:92px" aria-label="Año">
+    <button>Ver mes</button>
+  </form>
+</div>
+
+{% if rows %}
+<nav class="summary" aria-label="Resumen del mes">
+  {% for key, label, cls, n in [('requiere_intervencion', 'Te toca el okay', 's-okay', counter['requiere_intervencion']),
+                               ('con_errores', 'Con errores', 's-err', counter['con_errores']),
+                               ('esperando_documento', 'Esperan un archivo', 's-doc', counter['esperando_documento']),
+                               ('pendiente', 'En marcha', 's-run', en_marcha),
+                               ('sin_periodo', 'Sin abrir', 's-new', counter['sin_periodo']),
+                               ('finalizada', 'Terminadas', 's-done', counter['finalizada'])] %}
+  <a href="#g-{{ key }}" class="{{ cls }} {{ 'zero' if not n }}"><div class="n">{{ n }}</div><div class="l">{{ label }}</div></a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+{% if counter['sin_periodo'] %}
+<div class="callout">
+  <div style="flex:1;min-width:240px"><div class="t">{{ counter['sin_periodo'] }} empresa{{ '' if counter['sin_periodo'] == 1 else 's' }} todavía no tiene{{ '' if counter['sin_periodo'] == 1 else 'n' }} abierto {{ MESES[month] }}.</div>
+    <div class="small muted">Abrir el mes arma el circuito de cada una, listo para recibir las novedades.</div></div>
+  <form method="post" action="/periodos/crear-mes" class="inline"
+        data-confirm="Se va a abrir {{ MESES[month] }} {{ year }} para {{ counter['sin_periodo'] }} empresa{{ '' if counter['sin_periodo'] == 1 else 's' }}. Las que ya lo tienen abierto no cambian." data-confirm-title="Abrir {{ MESES[month] }}" data-confirm-ok="Abrir el mes">
+    <input type="hidden" name="anio" value="{{ year }}"><input type="hidden" name="mes" value="{{ month }}">
+    <button class="primary">{{ ui.icon('plus', 'ico') }} Abrir {{ MESES[month] }} para todas</button>
+  </form>
+</div>
+{% endif %}
+
+{% if not rows %}
+<div class="panel empty-state"><strong>Todavía no hay empresas</strong>Cargá la primera para empezar a liquidar.<div style="margin-top:12px"><a class="btn primary" href="/clientes/nuevo">{{ ui.icon('plus', 'ico') }} Nuevo cliente</a></div></div>
+{% else %}
+<div class="row" style="margin-bottom:12px">
+  <div class="circuit-strip" style="margin:0">
+    {% for p in PARTES %}
+    <a href="/circuito#parte-{{ p.numero }}" class="cs-part" title="{{ p.cierre }}"><span class="cs-n">{{ p.numero }}</span>{{ p.titulo }}</a>
+    {% if not loop.last %}<span class="cs-arrow" aria-hidden="true">›</span>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="spacer"></div>
+  <div class="search search-inline" role="search">{{ ui.icon('search') }}<input type="search" id="buscar-empresa" placeholder="Buscar empresa" aria-label="Buscar empresa" autocomplete="off" data-search></div>
+</div>
+
+{% for g in groups %}
+<section class="panel group g-{{ g.key }}" id="g-{{ g.key }}" aria-labelledby="h-{{ g.key }}">
+  <div class="panel-head">
+    <h2 id="h-{{ g.key }}">{{ g.title }}</h2><span class="count">{{ g.rows|length }}</span>
+    {% if g.hint %}<span class="hint">{{ g.hint }}</span>{% endif %}
+  </div>
+  <div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th>Empresa</th><th>Paso actual</th><th>Avance</th><th class="actions"><span class="sr-only">Acción</span></th></tr></thead>
+    <tbody>
+    {% for r in g.rows %}
+      <tr class="co-row" {% if r.period %}data-href="/periodos/{{ r.period.id }}" style="cursor:pointer"{% endif %}>
+        <td class="primary-cell"><a class="co-name" href="/clientes/{{ r.client.id }}">{{ r.client.name }}</a></td>
+        <td class="stage-cell" data-label="Paso">
+          {% if r.stage %}<span><span class="part">Parte {{ r.parte.numero }} · {{ r.parte.titulo }}</span>{{ STAGE_BY_KEY[r.stage.key].title }}</span>
+            {% if r.errors %} <span class="badge b-error">{{ r.errors }} error{{ '' if r.errors == 1 else 'es' }}</span>{% endif %}
+          {% elif r.period %}<span class="muted">Cerrada y enviada</span>{% else %}<span class="muted">Sin abrir</span>{% endif %}</td>
+        <td data-label="Avance">{% if r.period %}<div class="row" style="gap:8px;flex-wrap:nowrap;width:100%"><div class="progress" style="flex:1" role="progressbar" aria-valuenow="{{ r.progress }}" aria-valuemin="0" aria-valuemax="100" aria-label="Avance"><div style="width:{{ r.progress }}%"></div></div><span class="small muted tabular" style="width:34px;text-align:right">{{ r.progress }}%</span></div>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="actions">{% if r.period %}<a class="btn sm {{ 'primary' if g.key in ('requiere_intervencion', 'con_errores', 'esperando_documento') }}" href="/periodos/{{ r.period.id }}">{{ r.accion }}</a>{% else %}<a class="btn sm" href="/clientes/{{ r.client.id }}?tab=periodos">Ver cliente</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endfor %}
+<div class="panel empty-state" id="sin-resultados" hidden><strong>Ninguna empresa coincide</strong>Probá con otra parte del nombre.</div>
+
+<p class="row small muted" style="margin-top:8px;gap:8px">
+  {{ ui.icon('calendar', 'ico') }}
+  <span>Los vencimientos de ARCA y de los sindicatos todavía no se cargan en la app. <a href="/demo/vencimientos">Ver cómo se van a ver</a>.</span>
+</p>
+{% endif %}
+<script>
+(function(){const q=document.getElementById('buscar-empresa');if(!q)return;
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function f(){const v=norm(q.value.trim());let any=false;
+document.querySelectorAll('section.group').forEach(sec=>{let n=0;sec.querySelectorAll('tr.co-row').forEach(tr=>{const ok=!v||norm(tr.cells[0].textContent).includes(v);tr.hidden=!ok;if(ok)n++;});sec.hidden=!n;if(n)any=true;});
+document.getElementById('sin-resultados').hidden=any;}
+q.addEventListener('input',f);})();
+</script>
+{% endblock %}

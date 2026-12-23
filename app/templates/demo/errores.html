@@ -1,0 +1,21 @@
+{% extends "demo/_layout.html" %}
+{% block heading %}Corregir errores fácil{% endblock %}
+{% block demo %}
+<div class="panel action-box">
+  <div class="row"><h2>Estudio Contable Norte · novedades 12/2026 · 2 errores</h2><div class="spacer"></div><span class="badge b-error">Validación frenada</span></div>
+  <table><thead><tr><th>Fila</th><th>Legajo</th><th>Empleado</th><th>Código</th><th class="num">Cant.</th><th>Problema</th><th>Sugerencia</th><th></th></tr></thead>
+    <tr class="diff"><td>5</td><td><div class="mock-input" style="color:var(--text);width:70px">9</div></td><td>Romero, Ana</td><td>AUS</td><td class="num">1</td>
+      <td class="small">El legajo 9 no existe en la nómina</td>
+      <td class="small">¿Es un <strong>empleado nuevo</strong>? <button class="link">Darlo de alta</button><br>o ¿quisiste decir <strong>legajo 7 · Paredes, Inés</strong>? <button class="link">Usar legajo 7</button></td><td></td></tr>
+    <tr class="diff"><td>6</td><td>8</td><td>Quiroga, Esteban</td><td><div class="mock-input" style="color:var(--text);width:70px">HX</div></td><td class="num">3</td>
+      <td class="small">El código HX no está en la tabla del cliente</td>
+      <td class="small">¿Quisiste decir <strong>HE50 · Horas extra 50%</strong>? <button class="link">Usar HE50</button><br><button class="link">Crear el código HX</button> · <button class="link">Recordar HX = HE50 para este cliente</button></td><td></td></tr>
+    <tr><td>4</td><td>7</td><td>Paredes, Inés</td><td>VAC</td><td class="num">10</td><td class="small"><span class="badge b-ok">OK</span></td><td></td><td></td></tr></table>
+  <div class="row" style="margin-top:12px"><button class="primary" disabled>Revalidar y continuar</button><button disabled>Pedir corrección al cliente por mail</button><span class="small muted">La planilla original del cliente no se modifica: cada corrección queda registrada con quién la hizo.</span></div>
+</div>
+<div class="panel"><h2>Cómo funciona</h2>
+  <table><tr><td>1</td><td>Cada error aparece en la fila donde está, con la celda para corregir ahí mismo.</td></tr>
+    <tr><td>2</td><td>El sistema sugiere la corrección más probable (legajo parecido, código parecido, código que el cliente usó antes).</td></tr>
+    <tr><td>3</td><td>Con un clic se aplica y se puede "recordar" para los meses siguientes.</td></tr>
+    <tr><td>4</td><td>"Revalidar y continuar" vuelve a validar todo y sigue el flujo.</td></tr></table></div>
+{% endblock %}

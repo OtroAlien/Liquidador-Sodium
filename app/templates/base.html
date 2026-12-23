@@ -1,0 +1,70 @@
+{% import "_ui.html" as ui %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}Liquidador{% endblock %} · Liquidador Sodium</title>
+  <link rel="stylesheet" href="/static/style.css?v=3">
+</head>
+{% set path = request.url.path %}
+{% macro navlink(href, label, icon, active, extra="") -%}
+<a href="{{ href }}" class="nav-link {{ 'active' if active }}" {{ 'aria-current="page"' if active }}>{{ ui.icon(icon) }}<span>{{ label }}</span>{{ extra }}</a>
+{%- endmacro %}
+{% if user %}
+<body>
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+<div class="app">
+  <aside class="sidebar" id="menu" aria-label="Menú principal">
+    <a href="/" class="brand"><span class="brand-mark">L</span><span>Liquidador<small>Estudio de liquidaciones</small></span></a>
+    <nav aria-label="Secciones">
+      {{ navlink('/', 'Panel del mes', 'home', path == '/') }}
+      {% set alert_badge %}{% if nav_alerts %}<span class="count err" aria-label="{{ nav_alerts }} errores abiertos">{{ nav_alerts }}</span>{% endif %}{% endset %}
+      {{ navlink('/alertas', 'Alertas', 'alert', path.startswith('/alertas'), alert_badge) }}
+      {{ navlink('/clientes', 'Clientes', 'building', path.startswith('/clientes') or path.startswith('/periodos')) }}
+      {{ navlink('/circuito', 'Circuito mensual', 'flow', path.startswith('/circuito')) }}
+      {{ navlink('/auditoria', 'Registro', 'log', path.startswith('/auditoria')) }}
+      <div class="nav-section">Próximamente</div>
+      {{ navlink('/demo/bandeja', 'Bandeja de mails', 'inbox', path.startswith('/demo/bandeja'), '<span class="tag-demo">Demo</span>'|safe) }}
+      {{ navlink('/demo/asistente', 'Jarvis', 'spark', path.startswith('/demo/asistente'), '<span class="tag-demo">Demo</span>'|safe) }}
+      {{ navlink('/demo/vencimientos', 'Vencimientos', 'calendar', path.startswith('/demo/vencimientos'), '<span class="tag-demo">Demo</span>'|safe) }}
+      {{ navlink('/demo', 'Hoja de ruta', 'map', path == '/demo', '<span class="count">36</span>'|safe) }}
+    </nav>
+    <div class="sidebar-foot">
+      <span class="avatar-sm" aria-hidden="true">{{ user|iniciales }}</span>
+      <div class="who"><a href="/cuenta/contrasena" title="Cambiar contraseña">{{ user }}</a><div class="xs muted">Cambiar contraseña</div></div>
+      <form method="post" action="/logout" class="inline"><button class="ghost sm" aria-label="Salir" data-tip="Salir">{{ ui.icon('logout') }}</button></form>
+    </div>
+  </aside>
+  <div class="scrim" aria-hidden="true"></div>
+  <div class="content">
+    <header class="topbar">
+      <button type="button" class="menu-btn ghost" aria-label="Abrir menú" aria-controls="menu" aria-expanded="false">{{ ui.icon('menu') }}</button>
+      <a href="/" class="brand"><span class="brand-mark">L</span>Liquidador</a>
+    </header>
+    <main id="contenido" class="{% block main_class %}{% endblock %}" tabindex="-1">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% else %}
+<body class="auth">
+<main id="contenido" class="login">
+  {% for f in flashes %}<div class="flash {{ f.kind }}" role="alert"><div>{{ f.message }}</div></div>{% endfor %}
+  {% block auth %}{% endblock %}
+</main>
+{% endif %}
+{% if user %}
+<div class="toasts" role="status" aria-live="polite">
+  {% for f in flashes %}<div class="flash {{ f.kind }}" {{ 'role="alert"' if f.kind == 'error' }}><div>{{ f.message }}</div></div>{% endfor %}
+</div>
+{% endif %}
+<dialog class="modal" id="confirm-dialog" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <div class="m-body"><h2 id="confirm-title">¿Confirmás?</h2><p></p></div>
+    <div class="m-foot"><button value="cancel" formnovalidate>Cancelar</button><button value="ok" class="primary">Confirmar</button></div>
+  </form>
+</dialog>
+<script src="/static/app.js?v=3" defer></script>
+</body>
+</html>

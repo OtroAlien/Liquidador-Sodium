@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Clientes{% endblock %}
+{% block content %}
+{% set activos = clients|selectattr('active')|list|length %}
+<div class="page-head">
+  <div class="titles"><h1>Clientes</h1><p class="sub">{{ activos }} activo{{ '' if activos == 1 else 's' }}{% if clients|length != activos %} · {{ clients|length - activos }} inactivo{{ '' if clients|length - activos == 1 else 's' }}{% endif %}</p></div>
+  <div class="page-actions"><a class="btn primary" href="/clientes/nuevo">{{ ui.icon('plus') }} Nuevo cliente</a></div>
+</div>
+<div class="panel flush" data-table id="tabla-clientes">
+  {% set sis_opts = [] %}{% for s in clients|map(attribute='payroll_system')|select|unique|sort %}{% set _ = sis_opts.append((s, s)) %}{% endfor %}
+  {{ ui.toolbar('Buscar por nombre, CUIT o sistema', [('estado', 'Estado', [('activo', 'Activos'), ('inactivo', 'Inactivos')]), ('sistema', 'Sistema', sis_opts)]) }}
+  <div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th data-sort="text">Empresa</th><th data-sort="text">CUIT</th><th data-sort="text">Sistema de liquidación</th><th class="num" data-sort="num">Empleados</th><th>Drive</th><th data-sort="text">Estado</th></tr></thead>
+    <tbody>
+    {% for c in clients %}
+      <tr class="{{ '' if c.active else 'inactive' }}" data-href="/clientes/{{ c.id }}" style="cursor:pointer" data-estado="{{ 'activo' if c.active else 'inactivo' }}" data-sistema="{{ c.payroll_system or '' }}">
+        <td class="primary-cell"><a class="co-name" href="/clientes/{{ c.id }}">{{ c.name }}</a>{% if c.legal_name and c.legal_name != c.name %}<span class="sub">{{ c.legal_name }}</span>{% endif %}</td>
+        <td data-label="CUIT" class="tabular nowrap">{{ c.cuit or '—' }}</td>
+        <td data-label="Sistema">{{ c.payroll_system or '—' }}</td>
+        <td data-label="Empleados" class="num">{{ emp_counts.get(c.id, 0) }}</td>
+        <td data-label="Drive">{% if c.drive_folder_url %}<a href="{{ c.drive_folder_url }}" target="_blank" rel="noopener">Abrir carpeta ↗</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td data-label="Estado"><span class="badge {{ 'b-ok' if c.active else 'b-neutral' }}">{{ 'Activo' if c.active else 'Inactivo' }}</span></td>
+      </tr>
+    {% else %}
+      {{ ui.empty('Todavía no hay clientes', 'Creá el primero con "Nuevo cliente".', 6) }}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

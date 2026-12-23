@@ -1,0 +1,24 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="panel">
+  <h2>Boletas de diciembre</h2>
+  <table><thead><tr><th>Sindicato</th><th>Formato</th><th>Empresas</th><th class="num">Afiliados</th><th class="num">Total</th><th>Estado</th><th></th></tr></thead>
+    <tr><td><strong>Comercio (FAECYS)</strong></td><td>Excel</td><td>Ferretería El Tornillo, Café Plaza +18</td><td class="num">64</td><td class="num">1.842.600,00</td><td><span class="badge b-ok">Generada</span></td><td><button class="link">Descargar</button></td></tr>
+    <tr><td><strong>SEFA</strong></td><td>Excel (plantilla de Maru)</td><td>Farmacia Central, Librería Alfa</td><td class="num">5</td><td class="num">96.300,00</td><td><span class="badge b-ok">Generada</span></td><td><button class="link">Descargar</button></td></tr>
+    <tr><td><strong>La Estrella</strong></td><td>Excel</td><td>Panadería La Espiga</td><td class="num">4</td><td class="num">71.240,00</td><td><span class="badge b-ok">Generada</span></td><td><button class="link">Descargar</button></td></tr>
+    <tr><td><strong>Camioneros</strong></td><td>TXT (formato armado por Maru)</td><td>Transportes del Sur</td><td class="num">6</td><td class="num">412.880,00</td><td><span class="badge b-requiere_aprobacion">Para revisar</span></td><td><button class="link">Descargar</button></td></tr></table>
+</div>
+<div class="split">
+  <div class="panel"><h2>Vista previa TXT · Camioneros</h2>
+<div class="code">30710000022 202612 20310000101 FERNANDEZ HUGO          000167850000 000005034
+30710000022 202612 20310000112 GARCIA MATIAS           000153700000 000004611
+30710000022 202612 20310000134 IBANEZ RAUL             000082500000 000002475
+30710000022 202612 20310000145 JUAREZ NICOLAS          000132000000 000003960</div>
+  <p class="small muted">Posiciones fijas según la plantilla de Maru. Cada sindicato tiene su propio generador.</p></div>
+  <div class="panel"><h2>Vista previa Excel · SEFA</h2>
+  <table><thead><tr><th>CUIL</th><th>Apellido y nombre</th><th class="num">Remuneración</th><th class="num">Aporte 2%</th><th class="num">Cuota afiliado</th></tr></thead>
+    <tr><td>27-32000100-1</td><td>Martínez, Carla</td><td class="num">1.600.000,00</td><td class="num">32.000,00</td><td class="num">24.000,00</td></tr>
+    <tr><td>20-32000101-2</td><td>Núñez, Tomás</td><td class="num">821.333,33</td><td class="num">16.426,67</td><td class="num">12.320,00</td></tr>
+    <tr><td>27-32000102-3</td><td>Ortiz, Valeria</td><td class="num">999.100,00</td><td class="num">19.982,00</td><td class="num">14.986,50</td></tr></table></div>
+</div>
+{% endblock %}
