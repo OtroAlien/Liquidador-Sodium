@@ -1,16 +1,20 @@
-<form method="post" action="/clientes/{{ client.id }}/conceptos" class="form-row" style="margin:8px 0">
+{% set px = 'c' ~ (concept.id if concept else 'new') %}
+<form method="post" action="/clientes/{{ client.id }}/conceptos">
   {% if concept %}<input type="hidden" name="concept_id" value="{{ concept.id }}">{% endif %}
-  <div class="field"><label>Código</label><input name="code" required value="{{ concept.code if concept }}" style="width:80px"></div>
-  <div class="field"><label>Cód. sistema</label><input name="system_code" value="{{ concept.system_code if concept }}" style="width:80px"></div>
-  <div class="field"><label>Descripción</label><input name="description" required value="{{ concept.description if concept }}"></div>
-  <div class="field"><label>Tipo de novedad</label><select name="novedad_tipo">{% for k, v in NOVEDAD_TIPOS.items() %}<option value="{{ k }}" {{ 'selected' if concept and concept.novedad_tipo == k }}>{{ v }}</option>{% endfor %}</select></div>
-  <div class="field"><label>Clase</label><select name="concept_class">{% for k, v in CONCEPTO_CLASES.items() %}<option value="{{ k }}" {{ 'selected' if concept and concept.concept_class == k }}>{{ v }}</option>{% endfor %}</select></div>
-  <div class="field"><label>Cálculo</label><select name="calc_mode">{% for k, v in CALC_MODOS.items() %}<option value="{{ k }}" title="{{ v }}" {{ 'selected' if (concept and concept.calc_mode == k) or (not concept and k == 'informativo') }}>{{ v }}</option>{% endfor %}</select></div>
-  <div class="field"><label>Divisor</label><input name="divisor" value="{{ concept.divisor if concept and concept.divisor is not none }}" style="width:70px"></div>
-  <div class="field"><label>Factor</label><input name="factor" value="{{ concept.factor if concept else '1' }}" style="width:60px"></div>
-  <div class="field"><label>Valor unit.</label><input name="unit_value" value="{{ concept.unit_value if concept and concept.unit_value is not none }}" style="width:90px"></div>
-  <div class="field"><label>%</label><input name="percentage" value="{{ concept.percentage if concept and concept.percentage is not none }}" style="width:60px"></div>
-  <div class="field"><label>Orden</label><input name="order_index" value="{{ concept.order_index if concept else 100 }}" style="width:60px"></div>
-  <div class="field"><label><input type="checkbox" name="automatic" {{ 'checked' if concept and concept.automatic }}> Automático</label></div>
-  <button class="primary">{{ 'Guardar' if concept else 'Agregar' }}</button>
+  <div class="form-grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
+    <div class="field"><label for="{{ px }}-code" class="req">Código</label><input id="{{ px }}-code" name="code" required value="{{ concept.code if concept }}" aria-describedby="{{ px }}-code-h"><span class="help" id="{{ px }}-code-h">El que usa la planilla del cliente.</span></div>
+    <div class="field"><label for="{{ px }}-sys">Código en el sistema</label><input id="{{ px }}-sys" name="system_code" value="{{ concept.system_code if concept }}"></div>
+    <div class="field span-2"><label for="{{ px }}-desc" class="req">Descripción</label><input id="{{ px }}-desc" name="description" required value="{{ concept.description if concept }}"></div>
+    <div class="field"><label for="{{ px }}-tipo">Tipo de novedad</label><select id="{{ px }}-tipo" name="novedad_tipo">{% for k, v in NOVEDAD_TIPOS.items() %}<option value="{{ k }}" {{ 'selected' if concept and concept.novedad_tipo == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="{{ px }}-clase">Clase</label><select id="{{ px }}-clase" name="concept_class">{% for k, v in CONCEPTO_CLASES.items() %}<option value="{{ k }}" {{ 'selected' if concept and concept.concept_class == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field span-2"><label for="{{ px }}-calc">Cómo se calcula</label><select id="{{ px }}-calc" name="calc_mode">{% for k, v in CALC_MODOS.items() %}<option value="{{ k }}" {{ 'selected' if (concept and concept.calc_mode == k) or (not concept and k == 'informativo') }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="{{ px }}-div">Divisor</label><input id="{{ px }}-div" name="divisor" inputmode="decimal" value="{{ concept.divisor if concept and concept.divisor is not none }}" placeholder="30"></div>
+    <div class="field"><label for="{{ px }}-fac">Factor</label><input id="{{ px }}-fac" name="factor" inputmode="decimal" value="{{ concept.factor if concept else '1' }}"></div>
+    <div class="field"><label for="{{ px }}-uv">Valor unitario</label><input id="{{ px }}-uv" name="unit_value" inputmode="decimal" data-money value="{{ concept.unit_value if concept and concept.unit_value is not none }}"></div>
+    <div class="field"><label for="{{ px }}-pct">Porcentaje</label><input id="{{ px }}-pct" name="percentage" inputmode="decimal" value="{{ concept.percentage if concept and concept.percentage is not none }}"></div>
+    <div class="field"><label for="{{ px }}-ord">Orden</label><input id="{{ px }}-ord" name="order_index" inputmode="numeric" value="{{ concept.order_index if concept else 100 }}"></div>
+    <div class="field" style="align-self:end"><label class="check"><input type="checkbox" name="automatic" {{ 'checked' if concept and concept.automatic }}> Automático (para todos los empleados)</label></div>
+  </div>
+  <div class="row" style="margin-top:12px"><button class="primary">{{ 'Guardar concepto' if concept else 'Agregar concepto' }}</button>
+    {% if concept %}<button type="button" class="ghost" data-edit-row="edit-{{ px }}">Cancelar</button>{% endif %}</div>
 </form>

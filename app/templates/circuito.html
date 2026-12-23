@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Circuito mensual{% endblock %}
 {% block content %}
-<h1 style="margin-bottom:2px">El circuito de cada mes</h1>
-<p class="muted" style="margin-top:0">El mismo circuito para cada empresa, de principio a fin. La app avanza sola hasta cada punto donde necesita tu okay, y nunca aprueba por vos.</p>
+<div class="page-head"><div class="titles"><h1>El circuito de cada mes</h1>
+<p class="sub">El mismo circuito para cada empresa, de principio a fin. La app avanza sola hasta cada punto donde necesita tu okay, y nunca aprueba por vos.</p></div></div>
 
 <div class="circuit-strip">
   {% for p in PARTES %}
@@ -13,7 +13,7 @@
 
 {% for p in PARTES %}
 <div class="panel circuit" id="parte-{{ p.numero }}">
-  <div class="row"><span class="cs-n">{{ p.numero }}</span><h2 style="margin:0">{{ p.titulo }}</h2></div>
+  <div class="row"><span class="cs-n">{{ p.numero }}</span><h2 style="margin:0">{{ p.titulo }}</h2><span class="hint small muted">{{ p.cierre }}</span></div>
   <p class="muted" style="margin:6px 0 4px">{{ p.resumen }}</p>
   {% for key in p.etapas %}{% set d = STAGE_BY_KEY[key] %}{% set g = GUIAS[key] %}
     {% if d.kind == 'aprobacion' %}

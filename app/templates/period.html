@@ -1,138 +1,162 @@
 {% extends "base.html" %}
 {% block title %}{{ client.name }} {{ period.label }}{% endblock %}
 {% macro correction_form(stage_key) %}
-<details style="margin-top:10px"><summary>Hay que corregir algo de un paso anterior</summary>
-  <form method="post" action="/periodos/{{ period.id }}/decision" style="margin-top:8px">
+<details class="disclosure" style="margin-top:16px"><summary>Hay que corregir algo de un paso anterior</summary>
+  <form method="post" action="/periodos/{{ period.id }}/decision" class="choice" data-confirm="Ese paso y todos los siguientes se vuelven a hacer. Los okays que ya diste en esos pasos se tienen que dar de nuevo." data-confirm-title="Volver a un paso anterior" data-confirm-ok="Volver a ese paso" data-confirm-danger>
     <input type="hidden" name="accion" value="correccion"><input type="hidden" name="etapa" value="{{ stage_key }}">
-    <div class="field"><label>Volver al paso</label>
-      <select name="volver_a">{% set limit = STAGE_ORDER[stage_key] %}{% for st in period.stages if st.order_index <= limit %}<option value="{{ st.key }}" {{ 'selected' if st.key == stage_key }}>{{ STAGE_BY_KEY[st.key].title }}</option>{% endfor %}</select></div>
-    <div class="field"><label>Qué hay que corregir</label><textarea name="comentario" required></textarea></div>
+    <div class="form-grid">
+      <div class="field"><label for="vuelta-{{ stage_key }}">Volver al paso</label>
+        <select id="vuelta-{{ stage_key }}" name="volver_a">{% set limit = STAGE_ORDER[stage_key] %}{% for st in period.stages if st.order_index <= limit %}<option value="{{ st.key }}" {{ 'selected' if st.key == stage_key }}>{{ STAGE_ORDER[st.key] + 1 }}. {{ STAGE_BY_KEY[st.key].title }}</option>{% endfor %}</select></div>
+      <div class="field span-2"><label for="coment-{{ stage_key }}" class="req">Qué hay que corregir</label><textarea id="coment-{{ stage_key }}" name="comentario" required placeholder="Queda en el historial del mes"></textarea></div>
+    </div>
     <button class="danger">Volver a ese paso</button>
   </form>
 </details>
 {% endmacro %}
 {% macro proximo(key) %}{% set g = GUIAS[key] %}{% if g.proximo %}
-<div class="next-up"><span class="small muted">Más adelante, esto lo hace la app sola:</span>
+<div class="next-up"><span class="lbl">Más adelante, la app lo hace sola:</span>
   {% for screen, txt in g.proximo %}<a class="chip r" href="/demo/{{ screen }}">{{ txt }} ›</a>{% endfor %}</div>
 {% endif %}{% endmacro %}
+{% macro upload_form(kind, label_text, big=True) %}
+<form method="post" action="/periodos/{{ period.id }}/documentos" enctype="multipart/form-data" class="dropzone">
+  <input type="hidden" name="tipo" value="{{ kind }}"><input type="hidden" name="avanzar" value="1">
+  <label for="archivo-etapa">{{ label_text }}</label>
+  <div class="file-line"><input id="archivo-etapa" type="file" name="archivo" required accept=".xlsx,.xlsm,.xls,.csv,.txt,.pdf,.zip"></div>
+  <span class="help" style="margin:0">Arrastralo acá o elegilo. Excel, CSV, TXT, PDF o ZIP, hasta 25 MB.</span>
+  <button class="primary {{ 'big' if big }}">{{ ui.icon('upload') }} Subir y seguir</button>
+</form>
+{% endmacro %}
 {% block content %}
-<div class="row">
-  <div>
-    <div class="muted"><a href="/">Panel</a> › <a href="/clientes/{{ client.id }}?tab=periodos">{{ client.name }}</a></div>
-    <h1>{{ client.name }} · {{ MESES[period.month] }} {{ period.year }} <span class="badge b-{{ status }}">{{ PERIOD_STATUS_LABELS[status] }}</span></h1>
+{% set stage_status = {} %}{% for st in period.stages %}{% set _ = stage_status.update({st.key: st.status}) %}{% endfor %}
+<div class="page-head">
+  <div class="titles">
+    <div class="crumbs"><a href="/">Panel</a><span>/</span><a href="/clientes/{{ client.id }}?tab=periodos">{{ client.name }}</a><span>/</span><span>{{ MESES[period.month] }} {{ period.year }}</span></div>
+    <h1>{{ client.name }} <span class="muted" style="font-weight:500">· {{ MESES[period.month] }} {{ period.year }}</span></h1>
+    <p class="sub"><span class="badge b-{{ status }}">{{ PERIOD_STATUS_LABELS[status] }}</span> <span style="margin-left:6px">{{ progress }}% del circuito</span></p>
   </div>
-  <div class="spacer"></div>
-  <form method="post" action="/periodos/{{ period.id }}/pausa" class="inline">
-    <input type="hidden" name="pausar" value="{{ '0' if period.paused else '1' }}">
-    <button>{{ 'Reanudar' if period.paused else 'Pausar este mes' }}</button>
-  </form>
+  <div class="page-actions">
+    <a class="btn" href="#documentos">{{ ui.icon('folder') }} Documentos</a>
+    {% if current %}
+    <form method="post" action="/periodos/{{ period.id }}/pausa" class="inline" {% if not period.paused %}data-confirm="Nada avanza en este mes hasta que lo reanudes." data-confirm-title="Pausar {{ MESES[period.month] }}" data-confirm-ok="Pausar"{% endif %}>
+      <input type="hidden" name="pausar" value="{{ '0' if period.paused else '1' }}">
+      <button class="{{ 'primary' if period.paused }}">{{ 'Reanudar' if period.paused else 'Pausar' }}</button>
+    </form>
+    {% endif %}
+  </div>
 </div>
 
-<div class="partes">
+<ol class="partes" aria-label="Partes del circuito" style="list-style:none;padding:0">
   {% for pp in partes %}
-  <div class="parte p-{{ pp.estado }}">
-    <div class="parte-n">{{ '✓' if pp.estado == 'hecha' else pp.parte.numero }}</div>
+  <li class="parte p-{{ pp.estado }}" {{ 'aria-current="step"' if pp.estado == 'actual' }}>
+    <div class="parte-n" aria-hidden="true">{{ '✓' if pp.estado == 'hecha' else pp.parte.numero }}</div>
     <div><div class="parte-t">{{ pp.parte.titulo }}</div>
-      <div class="small">{{ pp.hechas }} de {{ pp.total }} pasos · {{ pp.parte.cierre }}</div></div>
-  </div>
+      <div class="small">{{ pp.hechas }} de {{ pp.total }} pasos · {{ pp.parte.cierre }}</div>
+      <span class="sr-only">{{ {'hecha': 'Terminada', 'actual': 'En curso', 'pendiente': 'Pendiente'}[pp.estado] }}</span></div>
+  </li>
   {% endfor %}
-</div>
+</ol>
 
-<div class="grid" style="grid-template-columns: 4fr 8fr">
-  <div class="panel">
-    {% for pp in partes %}
-    <h3 style="margin-top:{{ '0' if loop.first else '14px' }}">Parte {{ pp.parte.numero }}. {{ pp.parte.titulo }}</h3>
-    <ol class="steps">
-    {% for st in pp.stages %}{% set d = STAGE_BY_KEY[st.key] %}
-      <li class="s-{{ st.status }} {{ 'current' if current and st.key == current.key }}">
-        <div class="dot">{{ '✓' if st.status == 'completada' else STAGE_ORDER[st.key] + 1 }}</div>
-        <div>
-          <div class="title">{{ d.title }}{% if d.kind == 'aprobacion' %} <span class="chip okay">tu okay</span>{% endif %}</div>
-          {% if st.status != 'pendiente' %}<span class="badge b-{{ st.status }}">{{ STATUS_LABELS[st.status] }}</span>{% endif %}
-          {% if st.message and st.status == 'completada' %}<div class="small muted">{{ st.message }}</div>{% endif %}
-        </div>
-      </li>
-    {% endfor %}
-    </ol>
-    {% endfor %}
-  </div>
+<div class="layout-aside">
+  <aside class="aside">
+    <div class="panel" style="padding:14px 12px">
+      <div class="row" style="padding:0 8px 8px"><h2 style="margin:0;font-size:14px">Pasos del mes</h2><div class="spacer"></div>
+        <button type="button" class="sm ghost steps-toggle" data-toggle="steps-list" data-label-open="Ver los 13 pasos" data-label-close="Ocultar pasos" aria-controls="steps-list" aria-expanded="false">Ver los 13 pasos</button></div>
+      <div class="steps-wrap" id="steps-list">
+      {% for pp in partes %}
+      <div class="steps-part">Parte {{ pp.parte.numero }} · {{ pp.parte.titulo }}</div>
+      <ol class="steps">
+      {% for st in pp.stages %}{% set d = STAGE_BY_KEY[st.key] %}
+        <li class="s-{{ st.status }} {{ 'current' if current and st.key == current.key }}" {{ 'aria-current="step"' if current and st.key == current.key }}>
+          <div class="dot" aria-hidden="true">{{ '✓' if st.status == 'completada' else STAGE_ORDER[st.key] + 1 }}</div>
+          <div style="min-width:0">
+            <div class="title">{{ d.title }}{% if d.kind == 'aprobacion' %} <span class="chip okay" style="height:18px;font-size:10.5px">tu okay</span>{% endif %}</div>
+            <div class="meta" {% if st.message %}title="{{ st.message }}"{% endif %}>{{ STATUS_LABELS[st.status] }}</div>
+          </div>
+        </li>
+      {% endfor %}
+      </ol>
+      {% endfor %}
+      </div>
+    </div>
+  </aside>
 
-  <div>
+  <div style="min-width:0">
     {% if period.paused %}
-      <div class="panel action-box"><h2>Este mes está pausado</h2><p>Nada avanza mientras esté pausado. Reanudalo arriba para seguir.</p></div>
+      <section class="panel action-box"><div class="eyebrow">Pausado</div><h2>Este mes está pausado</h2><p class="todo">Nada avanza mientras esté pausado. Tocá <strong>Reanudar</strong> arriba a la derecha para seguir.</p></section>
     {% elif current %}{% set d = STAGE_BY_KEY[current.key] %}{% set g = GUIAS[current.key] %}
-    <div class="panel action-box">
-      <div class="small muted">Parte {{ PARTE_DE[current.key].numero }} · Paso {{ STAGE_ORDER[current.key] + 1 }} de {{ period.stages|length }}</div>
-      <h2 style="margin:2px 0 6px">Ahora: {{ d.title }}</h2>
+    <section class="panel action-box" aria-labelledby="ahora-t">
+      <div class="eyebrow">Parte {{ PARTE_DE[current.key].numero }} · Paso {{ STAGE_ORDER[current.key] + 1 }} de {{ period.stages|length }}</div>
+      <h2 id="ahora-t">{{ d.title }}</h2>
       <p class="todo">{{ g.ahora }}</p>
       <details class="hoy"><summary>Cómo lo hacés hoy</summary><p>{{ g.hoy }}</p></details>
 
       {% if current.status == 'pendiente' and current.key == 'cierre' %}
       {% elif current.status == 'pendiente' %}
-        {% if current.message %}<div class="flash warn">{{ current.message }}</div>{% endif %}
-        <form method="post" action="/periodos/{{ period.id }}/avanzar"><button class="primary big">Seguir</button></form>
+        {% if current.message %}<div class="flash warn"><div>{{ current.message }}</div></div>{% endif %}
+        <form method="post" action="/periodos/{{ period.id }}/avanzar"><button class="primary big">Seguir {{ ui.icon('arrow') }}</button></form>
       {% elif current.status == 'esperando_carga' %}
-        <form method="post" action="/periodos/{{ period.id }}/documentos" enctype="multipart/form-data" class="dropzone">
-          <input type="hidden" name="tipo" value="{{ d.doc_kind }}"><input type="hidden" name="avanzar" value="1">
-          <label for="archivo-etapa">Elegí el archivo de tu compu: {{ DOC_TIPOS[d.doc_kind]|lower }}</label>
-          <input id="archivo-etapa" type="file" name="archivo" required accept=".xlsx,.xlsm,.xls,.csv,.txt,.pdf,.zip">
-          <button class="primary big">Subir y seguir</button>
-        </form>
-        {% if d.key == 'novedades' %}<p class="small">¿El cliente no tiene la planilla? <a href="/plantillas/novedades.xlsx">Descargá la planilla estándar de novedades</a>.</p>{% endif %}
+        {{ upload_form(d.doc_kind, 'Elegí el archivo: ' ~ DOC_TIPOS[d.doc_kind]|lower) }}
+        {% if d.key == 'novedades' %}<p class="small">¿El cliente no tiene la planilla? <a href="/plantillas/novedades.xlsx">Bajá la planilla estándar de novedades</a>.</p>{% endif %}
         {% if d.key == 'liquidacion_sistema' %}<p class="small muted">Sirve el Excel o CSV exportado de E-sueldos con las columnas Legajo, Código e Importe (Cantidad es opcional), una fila por concepto.</p>{% endif %}
         {% if d.allow_not_applicable %}
-        <details><summary>Este cliente no tiene sindicato este mes</summary>
-          <form method="post" action="/periodos/{{ period.id }}/decision" style="margin-top:8px">
+        <details class="disclosure" style="margin-top:8px"><summary>Este cliente no tiene sindicato este mes</summary>
+          <form method="post" action="/periodos/{{ period.id }}/decision" class="choice">
             <input type="hidden" name="accion" value="no_corresponde"><input type="hidden" name="etapa" value="{{ d.key }}">
-            <div class="field"><label>Motivo</label><input name="comentario" required placeholder="Por ejemplo: no tiene empleados convencionados"></div><button>Confirmar y seguir</button>
+            <div class="field"><label for="nc-motivo" class="req">Motivo</label><input id="nc-motivo" name="comentario" required placeholder="Por ejemplo: no tiene empleados en convenio"></div>
+            <button>Confirmar y seguir</button>
           </form>
         </details>
         {% endif %}
       {% elif current.status == 'bloqueada' %}
-        <div class="flash error"><strong>Algo no dio.</strong> {{ current.message }}</div>
+        <div class="flash error" role="alert"><div><strong>Algo no dio.</strong> {{ current.message }}</div></div>
         {% if current.key == 'cierre' %}
-          <p>Para cerrar el mes falta documentación. Subila acá mismo:</p>
+          <p>Para cerrar el mes falta documentación. Subila acá mismo, en la lista de abajo.</p>
         {% elif current.key == 'escala' %}
-          <p>Cargá la escala del mes en la ficha del cliente y después tocá <em>Volver a revisar</em>.</p>
+          <p><strong>Cómo se arregla:</strong> cargá la escala del mes en la ficha del cliente y después tocá <em>Volver a revisar</em>.</p>
           <p><a class="btn" href="/clientes/{{ client.id }}?tab=escalas">Ir a las escalas de {{ client.name }}</a></p>
         {% else %}
-          <p>Abajo tenés el detalle de cada problema. Corregí el archivo o el dato del cliente, y después tocá <em>Volver a revisar</em>. Si corregiste el archivo, subilo de nuevo en <a href="#documentos">Documentos del mes</a>.</p>
+          <p><strong>Cómo se arregla:</strong> {% if alerts %}abajo tenés <a href="#alertas">cada problema</a>{% if comparison.diferencias %} y <a href="#diferencias">dónde no da</a>{% endif %}. {% endif %}Corregí el archivo o el dato del cliente y tocá <em>Volver a revisar</em>. Si corregiste el archivo, subilo de nuevo en <a href="#documentos">Documentos del mes</a>.</p>
         {% endif %}
-        {% if current.key == 'validacion' %}<p><a class="btn" href="/demo/errores">Ver cómo se va a corregir en un clic (muestra)</a></p>{% endif %}
-        {% if current.key == 'comparacion' %}<p><a class="btn" href="/demo/ia">Ver cómo se le va a consultar a tu ChatGPT (muestra)</a></p>{% endif %}
-        {% if current.key != 'cierre' %}<form method="post" action="/periodos/{{ period.id }}/avanzar" class="inline"><button class="primary big">Volver a revisar</button></form>{% endif %}
+        <div class="row">
+          {% if current.key != 'cierre' %}<form method="post" action="/periodos/{{ period.id }}/avanzar" class="inline"><button class="primary big">Volver a revisar</button></form>{% endif %}
+          {% if current.key == 'validacion' %}<a class="btn" href="/demo/errores">Ver cómo se va a corregir en un clic <span class="tag-demo" style="margin-left:6px">Demo</span></a>{% endif %}
+          {% if current.key == 'comparacion' %}<a class="btn" href="/demo/ia">Consultarlo con tu ChatGPT <span class="tag-demo" style="margin-left:6px">Demo</span></a>{% endif %}
+        </div>
         {% if current.key not in ('cierre',) %}{{ correction_form(current.key) }}{% endif %}
       {% elif current.status == 'requiere_confirmacion' %}
         {% if current.key == 'envio' %}
-          <table>
-            <tr><th>Para</th><td>{{ envio.para or '(falta cargar el correo del cliente en su ficha)' }}</td></tr>
-            <tr><th>Asunto</th><td>{{ envio.asunto }}</td></tr>
-            <tr><th>Adjuntos</th><td>{% for a in envio.adjuntos %}<a href="/documentos/{{ a.document_id }}">{{ a.filename }}</a><br>{% else %}(ninguno){% endfor %}</td></tr>
+          <table class="kv" style="margin-bottom:12px">
+            <tr><th>Para</th><td>{{ envio.para or 'Falta cargar el correo del cliente en su ficha' }}{% if not envio.para %} · <a href="/clientes/{{ client.id }}/editar">Cargarlo</a>{% endif %}</td></tr>
+            <tr><th>Asunto</th><td><strong>{{ envio.asunto }}</strong></td></tr>
+            <tr><th>Adjuntos</th><td>{% for a in envio.adjuntos %}<a href="/documentos/{{ a.document_id }}" class="chip">{{ ui.icon('download', 'ico') }} {{ a.filename }}</a>{% else %}Ninguno{% endfor %}</td></tr>
           </table>
-          <pre class="mail">{{ envio.cuerpo }}</pre>
-          <p class="small muted">Por ahora el mail lo mandás vos desde tu casilla. Bajá los adjuntos, copiá el texto y después registrá el envío.</p>
-          <form method="post" action="/periodos/{{ period.id }}/decision">
+          <div class="row" style="margin-bottom:6px"><span class="small muted">Texto del correo</span><div class="spacer"></div><button type="button" class="sm ghost" id="copiar-mail">Copiar texto</button></div>
+          <pre class="mail" id="texto-mail">{{ envio.cuerpo }}</pre>
+          <p class="small muted">Por ahora el correo lo mandás vos desde tu casilla: bajá los adjuntos, copiá el texto y después registrá el envío.</p>
+          <form method="post" action="/periodos/{{ period.id }}/decision" data-confirm="Se registra que mandaste el correo de cierre a {{ client.name }} y el mes queda terminado." data-confirm-title="Registrar el envío" data-confirm-ok="Sí, ya lo mandé">
             <input type="hidden" name="accion" value="confirmar"><input type="hidden" name="etapa" value="envio">
-            <div class="field"><label>¿A quién y cuándo lo mandaste?</label><input name="comentario" required placeholder="Por ejemplo: a rrhh@cliente.com, hoy 10 hs"></div>
-            <button class="ok big">Ya lo mandé</button>
+            <div class="field"><label for="envio-com" class="req">¿A quién y cuándo lo mandaste?</label><input id="envio-com" name="comentario" required placeholder="Por ejemplo: a rrhh@cliente.com, hoy 10 hs"></div>
+            <button class="ok big">{{ ui.icon('check') }} Ya lo mandé</button>
           </form>
         {% else %}
-          <div class="flash warn">{{ current.message }}</div>
+          <div class="flash warn"><div>{{ current.message }}</div></div>
           <div class="grid cols-2">
             <div class="choice">
               <strong>Hubo aumento</strong>
-              <p class="small">Cargá la escala nueva en la ficha del cliente y volvé a revisar.</p>
-              <p><a class="btn" href="/clientes/{{ client.id }}?tab=escalas">Cargar la escala nueva</a></p>
-              <form method="post" action="/periodos/{{ period.id }}/decision" class="inline">
-                <input type="hidden" name="accion" value="correccion"><input type="hidden" name="etapa" value="escala"><input type="hidden" name="volver_a" value="escala"><input type="hidden" name="comentario" value="Escala actualizada, volver a verificar">
-                <button>Ya la cargué: volver a revisar</button>
-              </form>
+              <p class="small muted">Cargá la escala nueva en la ficha del cliente y volvé a revisar.</p>
+              <div class="stack" style="gap:8px;align-items:flex-start">
+                <a class="btn" href="/clientes/{{ client.id }}?tab=escalas">Cargar la escala nueva</a>
+                <form method="post" action="/periodos/{{ period.id }}/decision" class="inline">
+                  <input type="hidden" name="accion" value="correccion"><input type="hidden" name="etapa" value="escala"><input type="hidden" name="volver_a" value="escala"><input type="hidden" name="comentario" value="Escala actualizada, volver a verificar">
+                  <button>Ya la cargué: volver a revisar</button>
+                </form>
+              </div>
             </div>
             <div class="choice">
               <strong>No hubo cambios</strong>
               <form method="post" action="/periodos/{{ period.id }}/decision">
                 <input type="hidden" name="accion" value="confirmar"><input type="hidden" name="etapa" value="{{ current.key }}">
-                <div class="field"><label>¿Por qué sigue vigente?</label><input name="comentario" required placeholder="Por ejemplo: no hubo paritaria este mes"></div>
+                <div class="field"><label for="esc-motivo" class="req">¿Por qué sigue vigente?</label><input id="esc-motivo" name="comentario" required placeholder="Por ejemplo: no hubo paritaria este mes"></div>
                 <button class="ok">Sigue vigente: seguir</button>
               </form>
             </div>
@@ -140,146 +164,226 @@
         {% endif %}
       {% elif current.status == 'requiere_aprobacion' %}
         {% if current.key == 'aprobacion_liquidacion' %}
-          <div class="flash ok">E-sueldos y tu preliquidación dan exactamente igual ({{ comparison.conceptos_sistema }} conceptos comparados). Total neto: <strong>$ {{ preliq.total_neto|money }}</strong>.</div>
-          <p class="small muted">Podés revisar la <a href="#preliquidacion">preliquidación</a> y los <a href="#documentos">archivos del mes</a> antes de dar el okay.</p>
+          <div class="flash ok"><div>E-sueldos y tu preliquidación dan exactamente igual: {{ comparison.conceptos_sistema }} conceptos comparados. Neto total <strong class="tabular">$ {{ preliq.total_neto|money }}</strong>.</div></div>
+          <p class="small muted">Antes del okay podés mirar la <a href="#preliquidacion">preliquidación</a> y los <a href="#documentos">archivos del mes</a>.</p>
         {% else %}
           <p>Revisá el <a href="#documentos">libro de sueldos, las cargas sociales y las boletas</a> que subiste. Con tu okay se sigue con el cierre.</p>
         {% endif %}
-        <form method="post" action="/periodos/{{ period.id }}/decision">
+        <form method="post" action="/periodos/{{ period.id }}/decision" data-confirm="Das el okay de «{{ d.title }}» de {{ client.name }}, {{ MESES[period.month] }} {{ period.year }}. Queda registrado a tu nombre." data-confirm-title="Dar el okay" data-confirm-ok="Doy el okay">
           <input type="hidden" name="accion" value="aprobar"><input type="hidden" name="etapa" value="{{ current.key }}">
-          <div class="field"><label>Comentario (opcional)</label><input name="comentario"></div>
-          <button class="ok big">Doy el okay</button>
+          <div class="field"><label for="ok-com">Comentario <span class="muted">(opcional)</span></label><input id="ok-com" name="comentario"></div>
+          <button class="ok big">{{ ui.icon('check') }} Doy el okay</button>
         </form>
         {{ correction_form(current.key) }}
       {% endif %}
 
       {% if current.key == 'cierre' %}
-      <h3>Documentación del cierre</h3>
-      <table class="checklist">
+      <div class="section-title">Documentación del cierre</div>
+      <div class="table-wrap">
+      <table class="checklist responsive">
+        <tbody>
         {% for cd in cierre_docs %}
-        <tr><td style="width:26px">{{ '✓' if cd.ok else '○' }}</td>
-          <td>{{ cd.label }}{% if not cd.obligatorio %} <span class="small muted">(si corresponde)</span>{% endif %}</td>
-          <td>{% if not cd.ok %}
-            <form method="post" action="/periodos/{{ period.id }}/documentos" enctype="multipart/form-data" class="form-row">
+        <tr><td style="width:30px"><span class="check-ico {{ 'yes' if cd.ok else 'no' }}" aria-label="{{ 'Listo' if cd.ok else 'Falta' }}">{{ '✓' if cd.ok }}</span></td>
+          <td class="primary-cell">{{ cd.label }}{% if not cd.obligatorio %} <span class="small muted">(si corresponde)</span>{% endif %}</td>
+          <td class="actions">{% if not cd.ok %}
+            <form method="post" action="/periodos/{{ period.id }}/documentos" enctype="multipart/form-data" class="row" style="gap:6px;flex-wrap:nowrap">
               <input type="hidden" name="tipo" value="{{ cd.kind }}"><input type="hidden" name="avanzar" value="1">
-              <input type="file" name="archivo" required aria-label="{{ cd.label }}"><button>Subir</button>
-            </form>{% else %}<span class="small muted">Listo</span>{% endif %}</td></tr>
+              <input type="file" name="archivo" required aria-label="Archivo: {{ cd.label }}" style="max-width:240px"><button class="sm">Subir</button>
+            </form>{% else %}<span class="badge b-ok">Listo</span>{% endif %}</td></tr>
         {% endfor %}
+        </tbody>
       </table>
-      <form method="post" action="/periodos/{{ period.id }}/avanzar" style="margin-top:10px"><button class="primary big">Cerrar el mes</button></form>
+      </div>
+      <form method="post" action="/periodos/{{ period.id }}/avanzar" style="margin-top:14px"><button class="primary big">Cerrar el mes</button></form>
       {% endif %}
 
       {{ proximo(current.key) }}
-    </div>
+    </section>
     {% else %}
-      <div class="panel action-box"><h2>Mes cerrado</h2><p>Se cerró el {{ period.closed_at|fechahora }} y se registró el envío al cliente. Toda la documentación queda abajo.</p></div>
+      <section class="panel action-box"><div class="eyebrow" style="color:var(--ok)">Terminado</div><h2>Mes cerrado y enviado</h2><p class="todo">Se cerró el {{ period.closed_at|fechahora }} y quedó registrado el envío al cliente. Toda la documentación está abajo.</p></section>
     {% endif %}
 
     {% if alerts %}
-    <div class="panel" id="alertas">
-      <h2>Para revisar ({{ alerts|length }})</h2>
-      <table>
+    <section class="panel flush" id="alertas" aria-labelledby="al-t">
+      <div class="panel-head"><h2 id="al-t">Para revisar</h2><span class="count {{ 'err' if alerts|selectattr('severity', 'equalto', 'error')|list }}">{{ alerts|length }}</span><span class="hint">Cada problema dice en qué paso apareció.</span></div>
+      <div class="table-wrap">
+      <table class="responsive">
+        <tbody>
         {% for a in alerts %}
-        <tr class="alert-row {{ a.severity }}"><td><span class="badge b-{{ a.severity }}">{{ {'error': 'Error', 'advertencia': 'Ojo', 'info': 'Aviso'}.get(a.severity, a.severity) }}</span></td><td class="small muted">{{ STAGE_BY_KEY[a.stage_key].title }}</td><td>{{ a.message }}</td></tr>
+        <tr class="alert-row {{ a.severity }}"><td style="width:90px"><span class="badge b-{{ a.severity }}">{{ SEVERITY_LABELS.get(a.severity, a.severity) }}</span></td><td>{{ a.message }}<span class="sub">{{ STAGE_BY_KEY[a.stage_key].title }}</span></td></tr>
         {% endfor %}
+        </tbody>
       </table>
-    </div>
+      </div>
+    </section>
     {% endif %}
+
+    {% if comparison.diferencias %}
+    <section class="panel flush" id="diferencias" aria-labelledby="dif-t">
+      <div class="panel-head"><h2 id="dif-t">Dónde no da</h2><span class="count err">{{ comparison.diferencias|length }}</span><span class="hint">E-sueldos contra tu preliquidación, concepto por concepto.</span></div>
+      <div class="table-wrap">
+      <table class="compact responsive">
+        <thead><tr><th>Legajo</th><th>Empleado</th><th>Concepto</th><th class="num">Preliquidación</th><th class="num">E-sueldos</th><th class="num">Diferencia</th><th>Dónde</th></tr></thead>
+        <tbody>
+        {% for d in comparison.diferencias %}
+        <tr class="diff"><td data-label="Legajo" class="tabular">{{ d.legajo }}</td><td class="primary-cell">{{ d.empleado }}</td><td data-label="Concepto"><span class="mono">{{ d.codigo }}</span> {{ d.concepto }}</td>
+          <td data-label="Preliquidación" class="num">{{ d.preliquidacion|money }}</td><td data-label="E-sueldos" class="num">{{ d.sistema|money }}</td><td data-label="Diferencia" class="num"><strong>{{ d.diferencia|money if d.diferencia else '—' }}</strong></td>
+          <td data-label="Dónde" class="small">{{ d.detalle }}{% if d.filas_sistema %} · archivo de E-sueldos, fila{{ '' if d.filas_sistema|length == 1 else 's' }} {{ d.filas_sistema|join(', ') }}{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+    {% endif %}
+
+    {# Ficha del mes: qué entró, qué se procesó, qué controles corrieron, qué se aprobó y qué falta para cerrar #}
+    {% set okays = approvals|selectattr('decision', 'equalto', 'aprobada')|list %}
+    {% set faltan = cierre_docs|selectattr('obligatorio')|rejectattr('ok')|list %}
+    <section class="panel" aria-labelledby="ficha-t">
+      <h2 id="ficha-t">Ficha del mes</h2>
+      <table class="kv">
+        <tr><th>Qué recibió</th><td>{% set rec = docs|rejectattr('superseded')|selectattr('kind', 'in', ['novedades', 'liquidacion_sistema', 'libro_sueldos', 'cargas_sociales', 'boleta_sindical', 'recibos'])|list %}
+          {% for dd in rec %}<span class="chip">{{ DOC_TIPOS.get(dd.kind, dd.kind) }}</span>{% else %}<span class="muted">Todavía nada</span>{% endfor %}
+          {% if lines %}<span class="small muted"> · {{ lines|length }} novedad{{ '' if lines|length == 1 else 'es' }}</span>{% endif %}</td></tr>
+        <tr><th>Qué procesó</th><td>{% if preliq.resumen %}Preliquidación de {{ preliq.resumen|length }} empleado{{ '' if preliq.resumen|length == 1 else 's' }}, neto <strong class="tabular">$ {{ preliq.total_neto|money }}</strong>{% else %}<span class="muted">Todavía no hay preliquidación</span>{% endif %}</td></tr>
+        <tr><th>Controles</th><td>
+          {% for key, lbl in [('validacion', 'Novedades'), ('escala', 'Escala'), ('comparacion', 'Sistema vs. preliquidación')] %}{% set s = stage_status[key] %}
+          <span class="badge b-{{ s }}" style="margin:2px 4px 2px 0">{{ lbl }}: {{ {'completada': 'pasó', 'bloqueada': 'con errores', 'pendiente': 'sin correr', 'requiere_confirmacion': 'a confirmar'}.get(s, STATUS_LABELS[s]|lower) }}</span>
+          {% endfor %}</td></tr>
+        <tr><th>Diferencias</th><td>{% if comparison.diferencias %}<a href="#diferencias" style="color:var(--err)"><strong>{{ comparison.diferencias|length }}</strong> concepto{{ '' if comparison.diferencias|length == 1 else 's' }} no da{{ '' if comparison.diferencias|length == 1 else 'n' }}</a>{% elif stage_status['comparacion'] == 'completada' %}Ninguna{% else %}<span class="muted">Se ve cuando se compare con el sistema</span>{% endif %}</td></tr>
+        <tr><th>Te necesita</th><td>{% if current and current.status in ('requiere_aprobacion', 'requiere_confirmacion', 'bloqueada', 'esperando_carga') %}<a href="#ahora-t">{{ STAGE_BY_KEY[current.key].title }}</a> · {{ STATUS_LABELS[current.status]|lower }}{% elif current %}<span class="muted">Nada por ahora</span>{% else %}<span class="muted">Nada, el mes está cerrado</span>{% endif %}</td></tr>
+        <tr><th>Okays dados</th><td>{% for a in okays %}<span class="badge b-ok" style="margin:2px 4px 2px 0">{{ STAGE_BY_KEY[a.stage_key].title }} · {{ a.user }} · {{ a.created_at|fechahora }}</span>{% else %}<span class="muted">Ninguno todavía</span>{% endfor %}</td></tr>
+        <tr><th>Para cerrar</th><td>{% if not current %}Cerrado el {{ period.closed_at|fechahora }}{% elif faltan %}Falta: {% for c in faltan %}{{ c.label }}{{ ', ' if not loop.last }}{% endfor %}{% else %}Toda la documentación obligatoria está{% endif %}</td></tr>
+      </table>
+    </section>
   </div>
 </div>
 
-{% if comparison.diferencias %}
-<div class="panel" id="diferencias">
-  <h2>Dónde no da: E-sueldos contra tu preliquidación</h2>
-  <table>
-    <thead><tr><th>Legajo</th><th>Empleado</th><th>Código</th><th>Concepto</th><th class="num">Preliquidación</th><th class="num">E-sueldos</th><th class="num">Diferencia</th><th>Dónde</th></tr></thead>
-    {% for d in comparison.diferencias %}
-    <tr class="diff"><td>{{ d.legajo }}</td><td>{{ d.empleado }}</td><td>{{ d.codigo }}</td><td>{{ d.concepto }}</td>
-      <td class="num">{{ d.preliquidacion|money }}</td><td class="num">{{ d.sistema|money }}</td><td class="num">{{ d.diferencia|money if d.diferencia else '' }}</td>
-      <td class="small">{{ d.detalle }}{% if d.filas_sistema %} · archivo de E-sueldos, fila(s) {{ d.filas_sistema|join(', ') }}{% endif %}</td></tr>
-    {% endfor %}
-  </table>
-</div>
-{% endif %}
-
 {% if lines %}
-<details class="panel fold" {{ 'open' if current and current.key == 'validacion' }}>
-  <summary><h2>Novedades que mandó el cliente ({{ lines|length }})</h2></summary>
-  <table>
-    <thead><tr><th>Fila</th><th>Legajo</th><th>Empleado</th><th>Código</th><th>Concepto</th><th class="num">Cantidad</th><th class="num">Importe</th><th>Desde</th><th>Hasta</th><th>Revisión</th></tr></thead>
-    {% for l in lines %}
-    <tr><td>{{ l.row_number }}</td><td>{{ l.legajo }}</td><td>{{ l.employee.full_name if l.employee else l.employee_name }}</td><td>{{ l.code }}</td>
-      <td>{{ l.concept.description if l.concept else '—' }}</td><td class="num">{{ l.quantity if l.quantity is not none else '' }}</td><td class="num">{{ l.amount|money if l.amount is not none else '' }}</td>
-      <td>{{ l.date_from|fecha }}</td><td>{{ l.date_to|fecha }}</td>
-      <td><span class="badge b-{{ l.status }}">{{ l.status }}</span>{% for i in l.issues %}<div class="small">{{ i.message }}</div>{% endfor %}</td></tr>
-    {% endfor %}
-  </table>
+<details class="panel fold" {{ 'open' if current and current.key == 'validacion' }} id="novedades">
+  <summary><h2>Novedades que mandó el cliente</h2><span class="count">{{ lines|length }}</span>
+    {% set con_err = lines|selectattr('status', 'equalto', 'error')|list|length %}{% if con_err %}<span class="badge b-error">{{ con_err }} con error</span>{% endif %}</summary>
+  <div class="fold-body flush" data-table id="tabla-novedades" data-page-size="100">
+    {{ ui.toolbar('Buscar legajo, empleado o código', [('estado', 'Revisión', LINE_STATUS_LABELS.items()|list)]) }}
+    <div class="table-wrap">
+    <table class="compact responsive">
+      <thead><tr><th data-sort="num">Fila</th><th data-sort="num">Legajo</th><th data-sort="text">Empleado</th><th data-sort="text">Código</th><th>Concepto</th><th class="num" data-sort="num">Cantidad</th><th class="num" data-sort="num">Importe</th><th>Desde</th><th>Hasta</th><th data-sort="text">Revisión</th></tr></thead>
+      <tbody>
+      {% for l in lines %}
+      <tr data-estado="{{ l.status }}"><td data-label="Fila" class="tabular muted">{{ l.row_number }}</td><td data-label="Legajo" class="tabular">{{ l.legajo }}</td><td class="primary-cell">{{ l.employee.full_name if l.employee else l.employee_name }}</td><td data-label="Código" class="mono">{{ l.code }}</td>
+        <td data-label="Concepto">{{ l.concept.description if l.concept else '—' }}</td><td data-label="Cantidad" class="num">{{ l.quantity if l.quantity is not none else '' }}</td><td data-label="Importe" class="num">{{ l.amount|money if l.amount is not none else '' }}</td>
+        <td data-label="Desde" class="nowrap">{{ l.date_from|fecha }}</td><td data-label="Hasta" class="nowrap">{{ l.date_to|fecha }}</td>
+        <td data-label="Revisión"><span class="badge b-{{ l.status }}">{{ LINE_STATUS_LABELS.get(l.status, l.status) }}</span>{% for i in l.issues %}<span class="sub">{{ i.message }}</span>{% endfor %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {{ ui.pager() }}
+  </div>
 </details>
 {% endif %}
 
 {% if preliq.resumen %}
 <details class="panel fold" id="preliquidacion" {{ 'open' if current and current.key == 'aprobacion_liquidacion' }}>
-  <summary><h2>Preliquidación ({{ preliq.resumen|length }} empleados · neto $ {{ preliq.total_neto|money }})</h2></summary>
-  <table>
-    <thead><tr><th>Legajo</th><th>Empleado</th><th>Categoría</th><th class="num">Básico</th><th class="num">Remunerativo</th><th class="num">No remunerativo</th><th class="num">Descuentos</th><th class="num">Neto</th></tr></thead>
-    {% for s in preliq.resumen %}
-    <tr><td>{{ s.legajo }}</td><td>{{ s.employee }}</td><td>{{ s.category }} <span class="small muted">(escala {{ s.scale_label }})</span></td><td class="num">{{ s.basic|money }}</td>
-      <td class="num">{{ s.remunerativo|money }}</td><td class="num">{{ s.no_remunerativo|money }}</td><td class="num">{{ s.descuentos|money }}</td><td class="num"><strong>{{ s.neto|money }}</strong></td></tr>
-    {% endfor %}
-  </table>
-  <details style="margin-top:8px"><summary>Ver cada concepto ({{ preliq.lineas|length }})</summary>
-    <table>
-      <thead><tr><th>Legajo</th><th>Código</th><th>Cód. sistema</th><th>Concepto</th><th class="num">Cantidad</th><th class="num">Valor unit.</th><th class="num">Importe</th><th>Origen</th></tr></thead>
-      {% for l in preliq.lineas %}
-      <tr><td>{{ l.legajo }}</td><td>{{ l.code }}</td><td>{{ l.payroll_code }}</td><td>{{ l.description }}</td><td class="num">{{ l.quantity if l.quantity not in (None, 'None') else '' }}</td>
-        <td class="num">{{ l.unit_value if l.unit_value not in (None, 'None') else '' }}</td><td class="num">{{ l.amount|money }}</td><td class="small">{{ l.source }}</td></tr>
+  <summary><h2>Preliquidación</h2><span class="count">{{ preliq.resumen|length }}</span><span class="small muted">neto <strong class="tabular" style="color:var(--text)">$ {{ preliq.total_neto|money }}</strong></span></summary>
+  <div class="fold-body flush" data-table id="tabla-preliq">
+    <div class="table-wrap">
+    <table class="compact responsive">
+      <thead><tr><th data-sort="num">Legajo</th><th data-sort="text">Empleado</th><th data-sort="text">Categoría</th><th class="num" data-sort="num">Básico</th><th class="num" data-sort="num">Remunerativo</th><th class="num" data-sort="num">No remunerativo</th><th class="num" data-sort="num">Descuentos</th><th class="num" data-sort="num">Neto</th></tr></thead>
+      <tbody>
+      {% for s in preliq.resumen %}
+      <tr><td data-label="Legajo" class="tabular">{{ s.legajo }}</td><td class="primary-cell">{{ s.employee }}</td><td data-label="Categoría">{{ s.category }} <span class="sub">escala {{ s.scale_label }}</span></td><td data-label="Básico" class="num">{{ s.basic|money }}</td>
+        <td data-label="Remunerativo" class="num">{{ s.remunerativo|money }}</td><td data-label="No remunerativo" class="num">{{ s.no_remunerativo|money }}</td><td data-label="Descuentos" class="num">{{ s.descuentos|money }}</td><td data-label="Neto" class="num"><strong>{{ s.neto|money }}</strong></td></tr>
       {% endfor %}
+      </tbody>
+      <tfoot><tr><td colspan="7" style="text-align:right;font-weight:600;border-top:1px solid var(--border-strong)">Neto total</td><td class="num" style="border-top:1px solid var(--border-strong)"><strong>{{ preliq.total_neto|money }}</strong></td></tr></tfoot>
     </table>
-  </details>
+    </div>
+    <div class="panel-body">
+      <details class="disclosure"><summary>Ver cada concepto ({{ preliq.lineas|length }})</summary>
+        <div class="table-wrap" data-table id="tabla-preliq-lineas" data-page-size="100" style="border:1px solid var(--border);border-radius:var(--r-md)">
+          {{ ui.toolbar('Buscar legajo, código o concepto') }}
+          <table class="compact">
+            <thead><tr><th data-sort="num">Legajo</th><th data-sort="text">Código</th><th>Cód. sistema</th><th data-sort="text">Concepto</th><th class="num">Cantidad</th><th class="num">Valor unit.</th><th class="num" data-sort="num">Importe</th><th>Origen</th></tr></thead>
+            <tbody>
+            {% for l in preliq.lineas %}
+            <tr><td class="tabular">{{ l.legajo }}</td><td class="mono">{{ l.code }}</td><td class="mono">{{ l.payroll_code }}</td><td>{{ l.description }}</td><td class="num">{{ l.quantity if l.quantity not in (None, 'None') else '' }}</td>
+              <td class="num">{{ l.unit_value if l.unit_value not in (None, 'None') else '' }}</td><td class="num">{{ l.amount|money }}</td><td class="small muted">{{ l.source }}</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          {{ ui.pager() }}
+        </div>
+      </details>
+    </div>
+  </div>
 </details>
 {% endif %}
 
 <details class="panel fold" id="documentos" open>
-  <summary><h2>Documentos del mes ({{ docs|rejectattr('superseded')|list|length }})</h2></summary>
+  <summary><h2>Documentos del mes</h2><span class="count">{{ docs|rejectattr('superseded')|list|length }}</span></summary>
+  <div class="fold-body">
   <div class="carpeta" id="mi-carpeta" data-cliente="{{ client.name }}" data-anio="{{ period.year }}" data-mes="{{ '%02d'|format(period.month) }} {{ MESES[period.month] }}">
-    <strong>Tu carpeta en la compu</strong>
+    <div class="row" style="gap:8px">{{ ui.icon('folder', 'ico') }}<strong>Tu carpeta en la compu</strong></div>
     <p class="carpeta-estado small muted">Revisando…</p>
     <div class="form-row">
       <button type="button" class="btn-conectar primary" hidden>Conectar mi carpeta</button>
-      <button type="button" class="btn-guardar primary" hidden>Guardar los archivos del mes en mi carpeta</button>
-      <button type="button" class="btn-cambiar" hidden>Cambiar de carpeta</button>
+      <button type="button" class="btn-guardar primary" hidden>{{ ui.icon('download') }} Guardar los archivos del mes en mi carpeta</button>
+      <button type="button" class="btn-cambiar ghost" hidden>Cambiar de carpeta</button>
     </div>
     {% for d in docs if not d.superseded %}<span hidden data-doc-id="{{ d.id }}" data-nombre="{{ d.filename }}"></span>{% endfor %}
-    <p class="small muted">Se ordena solo por cliente, año y mes. Al subir un archivo, "Elegir de mi carpeta" abre directo la carpeta de este mes.</p>
+    <p class="help">Se ordena solo por cliente, año y mes. Al subir un archivo, "Elegir de mi carpeta" abre directo la carpeta de este mes.</p>
   </div>
-  <p class="small muted">También podés tocar el nombre de un archivo para bajarlo suelto. Las versiones viejas quedan tachadas pero se guardan.</p>
-  <table>
+  </div>
+  <div class="table-wrap">
+  <table class="responsive">
     <thead><tr><th>Qué es</th><th>Archivo</th><th>Versión</th><th>Origen</th><th>Fecha</th></tr></thead>
+    <tbody>
     {% for d in docs %}
-    <tr class="{{ 'inactive' if d.superseded }}"><td>{{ DOC_TIPOS.get(d.kind, d.kind) }}</td><td><a href="/documentos/{{ d.id }}">{{ d.filename }}</a></td><td>v{{ d.version }}</td><td class="small">{{ d.source }}</td><td class="small">{{ d.created_at|fechahora }}</td></tr>
-    {% else %}<tr><td colspan="5" class="muted">Todavía no hay archivos.</td></tr>{% endfor %}
+    <tr class="{{ 'inactive' if d.superseded }}"><td class="primary-cell">{{ DOC_TIPOS.get(d.kind, d.kind) }}{% if d.superseded %} <span class="badge b-neutral">Reemplazado</span>{% endif %}</td><td data-label="Archivo" style="overflow-wrap:anywhere"><a href="/documentos/{{ d.id }}">{{ d.filename }}</a></td><td data-label="Versión">v{{ d.version }}</td><td data-label="Origen" class="small muted">{{ {'carga_manual': 'Subido', 'generado': 'Generado por la app'}.get(d.source, d.source) }}</td><td data-label="Fecha" class="small muted nowrap">{{ d.created_at|fechahora }}</td></tr>
+    {% else %}{{ ui.empty('Todavía no hay archivos', '', 5) }}{% endfor %}
+    </tbody>
   </table>
-  <h3>Subir otro archivo</h3>
-  <p class="small muted">Por ejemplo los recibos, los asientos o un archivo corregido. Si subís una versión nueva de un archivo que ya se usó, ese paso y los siguientes se vuelven a revisar.</p>
-  <form method="post" action="/periodos/{{ period.id }}/documentos" enctype="multipart/form-data" class="form-row">
-    <select name="tipo" aria-label="Qué es">{% for k, v in DOC_TIPOS.items() if k not in ('planilla_trabajo', 'preliquidacion', 'planilla_trabajo_periodo') %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
-    <input type="file" name="archivo" required aria-label="Archivo">
-    <button>Subir</button>
-  </form>
+  </div>
+  <div class="fold-body" style="border-top:1px solid var(--border)">
+    <h3 style="margin-top:0">Subir otro archivo</h3>
+    <p class="small muted">Por ejemplo los recibos, los asientos o un archivo corregido. Si subís una versión nueva de un archivo que ya se usó, ese paso y los siguientes se vuelven a revisar.</p>
+    <form method="post" action="/periodos/{{ period.id }}/documentos" enctype="multipart/form-data" class="form-row">
+      <div class="field"><label for="otro-tipo">Qué es</label><select id="otro-tipo" name="tipo">{% for k, v in DOC_TIPOS.items() if k not in ('planilla_trabajo', 'preliquidacion', 'planilla_trabajo_periodo') %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="otro-arch">Archivo</label><input id="otro-arch" type="file" name="archivo" required></div>
+      <button>{{ ui.icon('upload') }} Subir</button>
+    </form>
+  </div>
 </details>
 
-<details class="panel fold">
-  <summary><h2>Historial: okays, correcciones y registro</h2></summary>
-  <table>
+<details class="panel fold" id="historial">
+  <summary><h2>Historial del mes</h2><span class="count">{{ approvals|length }}</span><span class="small muted">okays, correcciones y registro</span></summary>
+  <div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th>Fecha</th><th>Paso</th><th>Decisión</th><th>Quién</th><th>Comentario</th></tr></thead>
+    <tbody>
     {% for a in approvals %}
-    <tr><td class="small">{{ a.created_at|fechahora }}</td><td>{{ STAGE_BY_KEY[a.stage_key].title }}</td><td><span class="badge b-{{ 'ok' if a.decision in ('aprobada', 'confirmacion') else 'advertencia' }}">{{ a.decision }}</span></td><td>{{ a.user }}</td><td class="small">{{ a.comment }}</td></tr>
-    {% else %}<tr><td class="muted">Todavía no hay decisiones.</td></tr>{% endfor %}
+    <tr><td data-label="Fecha" class="small nowrap">{{ a.created_at|fechahora }}</td><td class="primary-cell">{{ STAGE_BY_KEY[a.stage_key].title }}</td><td data-label="Decisión"><span class="badge b-{{ a.decision }}">{{ DECISION_LABELS.get(a.decision, a.decision) }}</span></td><td data-label="Quién">{{ a.user }}</td><td data-label="Comentario" class="small">{{ a.comment or '—' }}</td></tr>
+    {% else %}{{ ui.empty('Todavía no hay decisiones', '', 5) }}{% endfor %}
+    </tbody>
   </table>
-  <details style="margin-top:12px"><summary>Registro de todas las operaciones ({{ log|length }})</summary>
-    <table>
-      {% for e in log %}<tr><td class="small">{{ e.created_at|fechahora }}</td><td>{{ e.actor }}</td><td>{{ e.action }}</td><td class="small muted">{{ e.detail }}</td></tr>{% endfor %}
-    </table>
-  </details>
+  </div>
+  <div class="fold-body" style="border-top:1px solid var(--border)">
+    <details class="disclosure"><summary>Registro de todas las operaciones ({{ log|length }})</summary>
+      <div class="table-wrap" style="border:1px solid var(--border);border-radius:var(--r-md)">
+      <table class="compact">
+        <thead><tr><th>Fecha</th><th>Quién</th><th>Qué hizo</th><th>Detalle</th></tr></thead>
+        <tbody>
+        {% for e in log %}<tr><td class="small nowrap">{{ e.created_at|fechahora }}</td><td>{{ e.actor }}</td><td>{{ ACTION_LABELS.get(e.action, e.action) }}</td><td class="small muted" style="overflow-wrap:anywhere">{{ e.detail|detalle }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </details>
+  </div>
 </details>
-<script src="/static/carpeta.js"></script>
+<script src="/static/carpeta.js?v=3"></script>
+<script>
+(function(){const b=document.getElementById('copiar-mail');if(!b)return;
+b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById('texto-mail').textContent);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar texto',2000);}catch(e){b.textContent='No se pudo copiar';}});})();
+</script>
 {% endblock %}

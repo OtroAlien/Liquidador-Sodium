@@ -12,7 +12,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import audit, guia, importers, storage, workflow
+from . import audit, guia, importers, storage, ui, workflow
 from .db import get_db
 from .models import (
     CALC_MODOS,
@@ -48,6 +48,10 @@ MAX_UPLOAD = 25 * 1024 * 1024
 MESES = ["", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre",
          "Noviembre", "Diciembre"]
 templates.env.globals["MESES"] = MESES
+templates.env.globals.update(DECISION_LABELS=ui.DECISION_LABELS, LINE_STATUS_LABELS=ui.LINE_STATUS_LABELS,
+                             SEVERITY_LABELS=ui.SEVERITY_LABELS, ACTION_LABELS=ui.ACTION_LABELS)
+templates.env.filters["detalle"] = ui.detail_text
+templates.env.filters["iniciales"] = ui.initials
 
 
 def fmt_money(value) -> str:
@@ -81,7 +85,17 @@ def flash(request: Request, message: str, kind: str = "ok"):
 def render(request: Request, name: str, **ctx):
     ctx["user"] = request.session.get("user")
     ctx["flashes"] = request.session.pop("flash", [])
+    if ctx["user"] and "nav_alerts" not in ctx:
+        ctx["nav_alerts"] = _open_error_alerts()
     return templates.TemplateResponse(request, name, ctx)
+
+
+def _open_error_alerts() -> int:
+    """Cantidad de alertas de error abiertas, para el contador del menú."""
+    from .db import new_session
+    with new_session() as s:
+        return s.scalar(select(func.count()).select_from(Alert).where(Alert.resolved.is_(False),
+                                                                      Alert.severity == "error")) or 0
 
 
 def back(url: str) -> RedirectResponse:
@@ -704,6 +718,7 @@ def audit_view(request: Request, cliente: int | None = None, user: str = Depends
 def alerts_view(request: Request, user: str = Depends(current_user), db: Session = Depends(get_db)):
     alerts = list(db.scalars(select(Alert).where(Alert.resolved.is_(False), Alert.severity != "info")
                              .order_by(Alert.severity, Alert.id.desc()).limit(500)))
+    alerts.sort(key=lambda a: (0 if a.severity == "error" else 1, -a.id))  # primero los errores
     return render(request, "alerts.html", alerts=alerts)
 
 

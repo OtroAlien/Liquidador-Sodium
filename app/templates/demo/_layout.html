@@ -1,13 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="row" style="align-items:flex-end">
-  <div>
-    <div class="muted small"><a href="/demo">Próximamente</a> · {{ title }}</div>
-    <h1>{% block heading %}{{ title }}{% endblock %}</h1>
-  </div>
-</div>
-<div class="demo-banner"><strong>Vista de demostración</strong><span>Así va a funcionar. Los datos son de ejemplo y esta función todavía no está conectada.</span>
+<div class="page-head"><div class="titles">
+  <div class="crumbs"><a href="/demo">Próximamente</a><span>/</span><span>{{ title }}</span></div>
+  <h1>{% block heading %}{{ title }}{% endblock %} <span class="tag-demo" style="vertical-align:middle;font-size:11px">Demo</span></h1></div></div>
+<div class="demo-banner" role="note"><strong>Vista de demostración</strong><span>Así va a funcionar. Los datos son de ejemplo y esta función todavía no está conectada.</span>
   <span>{% for n, t, s, k in items %}<span class="chip {{ 'e' if k == 'E' else 'r' }}">#{{ n }} {{ t }}</span>{% endfor %}</span></div>
-{% block demo %}{% endblock %}
+<div class="demo-area">{% block demo %}{% endblock %}</div>
 {% endblock %}

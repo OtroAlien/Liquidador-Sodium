@@ -1,15 +1,28 @@
 {% extends "base.html" %}
 {% block title %}Alertas{% endblock %}
 {% block content %}
-<h1>Alertas abiertas</h1>
-<div class="panel">
-  <table>
-    <thead><tr><th></th><th>Empresa</th><th>Período</th><th>Etapa</th><th>Detalle</th></tr></thead>
+{% set n_err = alerts|selectattr('severity', 'equalto', 'error')|list|length %}
+<div class="page-head"><div class="titles"><h1>Alertas abiertas</h1>
+  <p class="sub">{{ n_err }} error{{ '' if n_err == 1 else 'es' }} y {{ alerts|length - n_err }} aviso{{ '' if alerts|length - n_err == 1 else 's' }} para revisar en todas las empresas. Se cierran solas cuando el paso vuelve a dar bien.</p></div></div>
+{% set emp_opts = [] %}{% for n in alerts|map(attribute='period.client.name')|unique|sort %}{% set _ = emp_opts.append((n, n)) %}{% endfor %}
+<div class="panel flush" data-table id="tabla-alertas" data-page-size="50">
+  {{ ui.toolbar('Buscar en el detalle', [('sev', 'Tipo', [('error', 'Errores'), ('advertencia', 'Para revisar')]), ('empresa', 'Empresa', emp_opts)]) }}
+  <div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th data-sort="text">Tipo</th><th data-sort="text">Empresa</th><th data-sort="text">Mes</th><th data-sort="text">Paso</th><th>Detalle</th><th class="actions"></th></tr></thead>
+    <tbody>
     {% for a in alerts %}
-    <tr class="alert-row {{ a.severity }}"><td><span class="badge b-{{ a.severity }}">{{ a.severity }}</span></td>
-      <td>{{ a.period.client.name }}</td><td><a href="/periodos/{{ a.period_id }}">{{ a.period.label }}</a></td>
-      <td>{{ STAGE_BY_KEY[a.stage_key].title }}</td><td>{{ a.message }}</td></tr>
-    {% else %}<tr><td colspan="5" class="muted">No hay alertas abiertas.</td></tr>{% endfor %}
+    <tr class="alert-row {{ a.severity }}" data-sev="{{ a.severity }}" data-empresa="{{ a.period.client.name }}" data-href="/periodos/{{ a.period_id }}#alertas" style="cursor:pointer">
+      <td data-label="Tipo" style="width:110px" data-value="{{ 0 if a.severity == 'error' else 1 }}"><span class="badge b-{{ a.severity }}">{{ SEVERITY_LABELS.get(a.severity, a.severity) }}</span></td>
+      <td class="primary-cell"><strong>{{ a.period.client.name }}</strong></td>
+      <td data-label="Mes" class="nowrap" data-value="{{ a.period.year }}{{ '%02d'|format(a.period.month) }}">{{ MESES[a.period.month] }} {{ a.period.year }}</td>
+      <td data-label="Paso">{{ STAGE_BY_KEY[a.stage_key].title }}</td>
+      <td data-label="Detalle">{{ a.message }}</td>
+      <td class="actions"><a class="btn sm" href="/periodos/{{ a.period_id }}#alertas">Resolver</a></td></tr>
+    {% else %}{{ ui.empty('No hay alertas abiertas', 'Cuando un paso encuentre un problema, va a aparecer acá.', 6) }}{% endfor %}
+    </tbody>
   </table>
+  </div>
+  {{ ui.pager() }}
 </div>
 {% endblock %}

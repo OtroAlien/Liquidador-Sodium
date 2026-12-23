@@ -23,7 +23,7 @@ def test_login_obligatorio_y_paginas(session, client):
     r = tc.post("/login", data={"username": "flor", "password": "mala"})
     assert "incorrectos" in r.text
     r = tc.post("/login", data={"username": "flor", "password": "una-clave-larga"})
-    assert r.status_code == 200 and "Liquidaciones de" in r.text
+    assert r.status_code == 200 and "Elegir mes" in r.text
     for tab in ("datos", "periodos", "empleados", "conceptos", "escalas", "accesos", "documentos"):
         r = tc.get(f"/clientes/{client.id}?tab={tab}")
         assert r.status_code == 200, tab
@@ -84,7 +84,7 @@ def test_cambiar_contrasena(session, client):
     assert "Contraseña actualizada" in r.text
     tc.post("/logout")
     r = tc.post("/login", data={"username": "flor", "password": "otra-clave-larga"})
-    assert "Liquidaciones de" in r.text
+    assert "Elegir mes" in r.text
 
 
 def test_pantallas_de_demo(session, client):
@@ -97,3 +97,11 @@ def test_pantallas_de_demo(session, client):
         r = tc.get(f"/demo/{screen}")
         assert r.status_code == 200 and "Vista de demostración" in r.text, screen
     assert tc.get("/demo/inexistente").status_code == 404
+
+
+def test_textos_de_interfaz():
+    from app import ui
+    assert ui.detail_text({"archivo": "a.xlsx", "etapas": ["novedades", "validacion"], "vacio": ""}) == \
+        "archivo: a.xlsx · pasos: novedades, validacion"
+    assert ui.detail_text(None) == ""
+    assert ui.ACTION_LABELS["etapa_aprobada"] == "Dio el okay"

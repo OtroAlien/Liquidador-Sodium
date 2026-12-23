@@ -1,13 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Ingresar{% endblock %}
-{% block content %}
-<div class="panel login">
-  <h1>Liquidador</h1>
-  <p class="muted">Automatización de liquidaciones de sueldos</p>
+{% block auth %}
+<div class="panel">
+  <div class="brand"><span class="brand-mark">L</span>Liquidador</div>
+  <h1>Ingresá a tu estudio</h1>
+  <p class="sub">Liquidaciones de sueldos, paso a paso y con tu okay.</p>
   <form method="post" action="/login">
-    <div class="field"><label>Usuario</label><input name="username" autofocus required></div>
-    <div class="field"><label>Contraseña</label><input name="password" type="password" required></div>
+    <div class="field"><label for="u">Usuario</label><input id="u" name="username" autocomplete="username" autofocus required></div>
+    <div class="field"><label for="p">Contraseña</label><input id="p" name="password" type="password" autocomplete="current-password" required></div>
     <button class="primary">Ingresar</button>
   </form>
 </div>
+<p class="xs muted" style="text-align:center;margin-top:16px">Cada ingreso queda registrado.</p>
 {% endblock %}
