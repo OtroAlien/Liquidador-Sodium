@@ -168,3 +168,11 @@ details.fold[open] > summary { margin-bottom: 10px; }
 .circuit .okay-card { background: var(--warn-bg); border-radius: 8px; padding: 10px 12px; margin: 6px 0; display: flex; gap: 10px; align-items: center; }
 @media (max-width: 900px) { .partes { grid-template-columns: 1fr; } .circuit .stage-card { grid-template-columns: 30px 1fr; } }
 .circuit .dot-n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #e6eaef; color: var(--muted); font-weight: 700; font-size: 12px; }
+
+/* Conectar mi carpeta */
+.carpeta { border: 1px solid #cfe0f1; background: #f5f9fd; border-radius: 8px; padding: 10px 12px; margin: 6px 0 12px; }
+.carpeta .form-row { gap: 8px; flex-wrap: wrap; }
+.carpeta-estado.ok { color: #1d6b3a; }
+.carpeta-estado.warn { color: #8a5a00; }
+.btn-desde-carpeta { margin-left: 6px; }
+[hidden] { display: none !important; }

@@ -63,11 +63,11 @@ STAGES: list[StageDef] = [
     StageDef("cargas_sociales", "Cargas sociales", "carga",
              "Documentación de cargas sociales del período.", "cargas_sociales",
              "Descarga y cruces automáticos con ARCA: pendiente."),
-    StageDef("aprobacion_cargas", "Aprobación de cargas sociales", "aprobacion",
-             "Segundo punto de aprobación obligatorio."),
     StageDef("boletas_sindicales", "Boletas sindicales", "carga",
              "Boletas o archivos de importación de cada sindicato.", "boleta_sindical",
              "Generación con las plantillas de cada sindicato: pendiente.", allow_not_applicable=True),
+    StageDef("aprobacion_cargas", "Aprobación de cargas sociales", "aprobacion",
+             "Segundo punto de aprobación obligatorio: libro, cargas sociales y boletas."),
     StageDef("cierre", "Cierre del período", "auto",
              "Verifica que esté toda la documentación y que todas las etapas estén aprobadas."),
     StageDef("envio", "Envío al cliente", "confirmacion",
@@ -112,6 +112,34 @@ def create_period(db: Session, client: Client, year: int, month: int, actor: str
     audit.log(db, actor, "periodo_creado", entity="periodo", entity_id=period.id, client_id=client.id,
               period_id=period.id, periodo=period.label)
     return period
+
+
+def sync_stage_order(db: Session, actor: str = "sistema") -> int:
+    """Alinea el orden guardado de las etapas con STAGES (para meses abiertos antes de un
+    cambio de orden). Si una etapa quedó completada después de otra sin completar, se reabre
+    desde la primera sin completar: una aprobación nunca queda dada sobre algo que no revisó."""
+    order = {s.key: i for i, s in enumerate(STAGES)}
+    fixed = 0
+    for period in db.scalars(select(Period)):
+        changed = False
+        for st in period.stages:
+            if st.key in order and st.order_index != order[st.key]:
+                st.order_index = order[st.key]
+                changed = True
+        if not changed:
+            continue
+        fixed += 1
+        period.stages.sort(key=lambda s: s.order_index)
+        first_open = next((s for s in period.stages if s.status != "completada"), None)
+        if first_open is not None:
+            later_done = [s for s in period.stages
+                          if s.order_index > first_open.order_index and s.status == "completada"]
+            if later_done:
+                reset_from(db, period, first_open.key, actor,
+                           "Cambió el orden de las etapas: las boletas van antes del segundo okay")
+    if fixed:
+        db.commit()
+    return fixed
 
 
 def stage(period: Period, key: str) -> Stage:

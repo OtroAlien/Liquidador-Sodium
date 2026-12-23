@@ -143,7 +143,7 @@
           <div class="flash ok">E-sueldos y tu preliquidación dan exactamente igual ({{ comparison.conceptos_sistema }} conceptos comparados). Total neto: <strong>$ {{ preliq.total_neto|money }}</strong>.</div>
           <p class="small muted">Podés revisar la <a href="#preliquidacion">preliquidación</a> y los <a href="#documentos">archivos del mes</a> antes de dar el okay.</p>
         {% else %}
-          <p>Revisá el <a href="#documentos">libro de sueldos y las cargas sociales</a> que subiste. Con tu okay se sigue con las boletas y el cierre.</p>
+          <p>Revisá el <a href="#documentos">libro de sueldos, las cargas sociales y las boletas</a> que subiste. Con tu okay se sigue con el cierre.</p>
         {% endif %}
         <form method="post" action="/periodos/{{ period.id }}/decision">
           <input type="hidden" name="accion" value="aprobar"><input type="hidden" name="etapa" value="{{ current.key }}">
@@ -241,7 +241,18 @@
 
 <details class="panel fold" id="documentos" open>
   <summary><h2>Documentos del mes ({{ docs|rejectattr('superseded')|list|length }})</h2></summary>
-  <p class="small muted">Tocá el nombre de un archivo para bajarlo a tu compu. Las versiones viejas quedan tachadas pero se guardan.</p>
+  <div class="carpeta" id="mi-carpeta" data-cliente="{{ client.name }}" data-anio="{{ period.year }}" data-mes="{{ '%02d'|format(period.month) }} {{ MESES[period.month] }}">
+    <strong>Tu carpeta en la compu</strong>
+    <p class="carpeta-estado small muted">Revisando…</p>
+    <div class="form-row">
+      <button type="button" class="btn-conectar primary" hidden>Conectar mi carpeta</button>
+      <button type="button" class="btn-guardar primary" hidden>Guardar los archivos del mes en mi carpeta</button>
+      <button type="button" class="btn-cambiar" hidden>Cambiar de carpeta</button>
+    </div>
+    {% for d in docs if not d.superseded %}<span hidden data-doc-id="{{ d.id }}" data-nombre="{{ d.filename }}"></span>{% endfor %}
+    <p class="small muted">Se ordena solo por cliente, año y mes. Al subir un archivo, "Elegir de mi carpeta" abre directo la carpeta de este mes.</p>
+  </div>
+  <p class="small muted">También podés tocar el nombre de un archivo para bajarlo suelto. Las versiones viejas quedan tachadas pero se guardan.</p>
   <table>
     <thead><tr><th>Qué es</th><th>Archivo</th><th>Versión</th><th>Origen</th><th>Fecha</th></tr></thead>
     {% for d in docs %}
@@ -255,7 +266,6 @@
     <input type="file" name="archivo" required aria-label="Archivo">
     <button>Subir</button>
   </form>
-  <p class="small"><a href="/demo/descargas">Ver cómo se van a guardar solos en tus carpetas (muestra)</a></p>
 </details>
 
 <details class="panel fold">
@@ -271,4 +281,5 @@
     </table>
   </details>
 </details>
+<script src="/static/carpeta.js"></script>
 {% endblock %}

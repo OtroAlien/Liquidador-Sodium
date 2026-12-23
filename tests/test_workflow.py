@@ -58,11 +58,11 @@ def test_flujo_completo(session, period):
     upload(s, period, "libro_sueldos", b"%PDF libro", "libro.pdf")
     upload(s, period, "cargas_sociales", b"%PDF cargas", "f931.pdf")
     st = workflow.advance(s, period, U)
-    assert st.key == "aprobacion_cargas" and st.status == "requiere_aprobacion"
-    workflow.approve(s, period, "aprobacion_cargas", U)
-    st = workflow.advance(s, period, U)
     assert st.key == "boletas_sindicales" and st.status == "esperando_carga"
     workflow.mark_not_applicable(s, period, "boletas_sindicales", U, "Fuera de convenio")
+    st = workflow.advance(s, period, U)
+    assert st.key == "aprobacion_cargas" and st.status == "requiere_aprobacion"
+    workflow.approve(s, period, "aprobacion_cargas", U)
     st = workflow.advance(s, period, U)
     assert st.key == "cierre" and st.status == "bloqueada" and "Recibos" in st.message
     upload(s, period, "recibos", b"%PDF recibos", "recibos.pdf")
@@ -176,3 +176,25 @@ def test_datos_de_demo(session):
         "Café Plaza": "requiere_intervencion",
         "Librería Alfa": "requiere_intervencion",
     }, states
+
+
+def test_reordenar_etapas_en_meses_abiertos(session, period):
+    """Un mes abierto con el orden viejo (okay de cargas antes de boletas) se realinea
+    y el segundo okay se vuelve a pedir, porque no cubrió las boletas."""
+    s = session
+    run_to_first_approval(s, period)
+    workflow.approve(s, period, "aprobacion_liquidacion", U)
+    workflow.advance(s, period, U)
+    upload(s, period, "libro_sueldos", b"%PDF libro", "libro.pdf")
+    upload(s, period, "cargas_sociales", b"%PDF cargas", "f931.pdf")
+    # simula el orden viejo: aprobación de cargas en 9 y boletas en 10, ya aprobada
+    workflow.stage(period, "boletas_sindicales").order_index = 10
+    ap = workflow.stage(period, "aprobacion_cargas")
+    ap.order_index, ap.status = 9, "completada"
+    s.commit()
+    assert workflow.sync_stage_order(s) == 1
+    assert workflow.stage(period, "boletas_sindicales").order_index == 9
+    assert ap.order_index == 10 and ap.status == "pendiente"
+    st = workflow.advance(s, period, U)
+    assert st.key == "boletas_sindicales"
+    assert workflow.sync_stage_order(s) == 0

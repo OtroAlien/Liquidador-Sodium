@@ -33,7 +33,7 @@ PARTES: list[Parte] = [
           "Se detiene para tu primer okay."),
     Parte(2, "Libro ley, cargas sociales y boletas",
           "Con la liquidación aprobada, se cruza la información y se preparan las cargas y las boletas.",
-          ["libro_sueldos", "cargas_sociales", "aprobacion_cargas", "boletas_sindicales"],
+          ["libro_sueldos", "cargas_sociales", "boletas_sindicales", "aprobacion_cargas"],
           "Se detiene para tu segundo okay."),
     Parte(3, "Cierre y envío",
           "Todo guardado en la carpeta del cliente y el mail con la documentación.",
@@ -98,7 +98,7 @@ GUIAS: dict[str, Guia] = {
         [("cargas", "Descargar las cargas y hacer los cruces con el F.931")]),
     "aprobacion_cargas": Guia(
         "Cuando está todo listo pero sin cerrar, das el okay y recién ahí se cierra.",
-        "Revisá libro y cargas, y dale tu segundo okay.",
+        "Revisá libro, cargas y boletas, y dale tu segundo okay.",
         []),
     "boletas_sindicales": Guia(
         "Generás las boletas de cada sindicato con tus planillas: Comercio es la mayoría, SEFA y La Estrella se "

@@ -134,14 +134,14 @@ def _run(db: Session, period: Period, novedades: bytes, until: str, tweak: dict 
     _go(db, period)
     _upload(db, period, "libro_sueldos", _example_doc("Libro de sueldos"), f"Libro_sueldos_EJEMPLO_{label}.txt")
     _upload(db, period, "cargas_sociales", _example_doc("Cargas sociales"), f"Cargas_sociales_EJEMPLO_{label}.txt")
-    if _go(db, period) != "aprobacion_cargas" or until == "aprobacion_cargas":
-        return
-    workflow.approve(db, period, "aprobacion_cargas", ACTOR, "Aprobación de ejemplo")
     _go(db, period)
     if period.client.unions:
         _upload(db, period, "boleta_sindical", _example_doc("Boleta sindical"), f"Boleta_sindical_EJEMPLO_{label}.txt")
     else:
         workflow.mark_not_applicable(db, period, "boletas_sindicales", ACTOR, "Personal fuera de convenio")
+    if _go(db, period) != "aprobacion_cargas" or until == "aprobacion_cargas":
+        return
+    workflow.approve(db, period, "aprobacion_cargas", ACTOR, "Aprobación de ejemplo")
     _upload(db, period, "recibos", _example_doc("Recibos"), f"Recibos_EJEMPLO_{label}.txt")
     _upload(db, period, "asientos", _example_doc("Asiento de sueldos"), f"Asiento_EJEMPLO_{label}.txt")
     if _go(db, period) != "envio" or until == "envio":

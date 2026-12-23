@@ -16,6 +16,7 @@ from .web import LoginRequired, router
 def create_app(db_url: str | None = None) -> FastAPI:
     db.init_engine(db_url)
     with db.new_session() as s:
+        workflow.sync_stage_order(s)
         workflow.recover_interrupted(s)
         _bootstrap_admin(s)
         if os.environ.get("LIQ_DEMO_SEED") == "1":
