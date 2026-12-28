@@ -330,8 +330,11 @@ def _handle_escala(db: Session, period: Period, st: Stage, sdef: StageDef, actor
     _clear_alerts(db, period, st.key)
     status = preliquidacion.scale_status(period.client, period.year, period.month)
     st.result = status | {"confirmada": st.result.get("confirmada", False)}
+    if not status["categories"] and status["pactados"]:
+        st.status, st.message = "completada", "Todos los empleados activos tienen sueldo pactado: no dependen de la escala."
+        return
     if not status["categories"]:
-        st.status, st.message = "bloqueada", "El cliente no tiene empleados activos con categoría."
+        st.status, st.message = "bloqueada", "El cliente no tiene empleados activos con categoría ni sueldo pactado."
         _alert(db, period, st.key, "error", st.message)
         return
     if status["missing"]:
@@ -346,7 +349,8 @@ def _handle_escala(db: Session, period: Period, st: Stage, sdef: StageDef, actor
                       ". Actualizala o confirmá que sigue vigente.")
         _alert(db, period, st.key, "advertencia", st.message, categorias=status["outdated"])
         return
-    st.status, st.message = "completada", "Escala salarial vigente para todas las categorías"
+    st.status, st.message = "completada", "Escala salarial vigente para todas las categorías" + \
+        (f" ({len(status['pactados'])} con sueldo pactado)" if status["pactados"] else "")
 
 
 def _handle_preliquidacion(db: Session, period: Period, st: Stage, sdef: StageDef, actor: str):

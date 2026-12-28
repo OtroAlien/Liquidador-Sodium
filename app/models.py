@@ -113,8 +113,16 @@ class Employee(Base):
     category: Mapped[str] = mapped_column(String(120), default="")
     hire_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     union_name: Mapped[str] = mapped_column(String(160), default="")
+    # Convenio colectivo del empleado. Vacío = fuera de convenio.
+    convenio: Mapped[str] = mapped_column(String(160), default="")
+    # Sueldo pactado: si está cargado, se usa como básico en lugar de la escala de la categoría.
+    basic_salary: Mapped[Decimal | None] = mapped_column(DecimalStr, nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     client: Mapped[Client] = relationship(back_populates="employees")
+
+    @property
+    def en_convenio(self) -> bool:
+        return bool(self.convenio.strip())
 
 
 # Tipos de novedad que el sistema entiende para validar (días, superposiciones, etc.)
@@ -137,8 +145,15 @@ CALC_MODOS = {
     "horas_basico": "Básico ÷ divisor × cantidad × factor",
     "valor_unitario": "Valor unitario × cantidad × factor",
     "importe_informado": "Importe informado en la novedad × factor",
-    "porcentaje_remunerativo": "% sobre total remunerativo × factor",
+    "porcentaje_remunerativo": "% sobre una base × factor (si no indicás base, el total remunerativo)",
+    "antiguedad": "Antigüedad: base × % × años de antigüedad × factor (si no indicás base, el básico)",
     "informativo": "Solo cantidad (sin importe)",
+}
+
+APLICA_A = {
+    "": "Todos los empleados",
+    "en_convenio": "Solo empleados en convenio",
+    "fuera_convenio": "Solo fuera de convenio",
 }
 
 CONCEPTO_CLASES = {
@@ -166,6 +181,11 @@ class Concept(Base):
     unit_value: Mapped[Decimal | None] = mapped_column(DecimalStr, nullable=True)
     percentage: Mapped[Decimal | None] = mapped_column(DecimalStr, nullable=True)
     automatic: Mapped[bool] = mapped_column(Boolean, default=False)  # se aplica a todos sin novedad
+    # A quién se aplica: "" todos, "en_convenio", "fuera_convenio" o el nombre exacto de un convenio.
+    applies_to: Mapped[str] = mapped_column(String(160), default="")
+    # Base de los porcentajes y de la antigüedad: códigos de conceptos separados por espacio o coma.
+    # También se aceptan REM (total remunerativo) y NOREM (total no remunerativo) calculados hasta ese momento.
+    base_codes: Mapped[str] = mapped_column(String(300), default="")
     order_index: Mapped[int] = mapped_column(Integer, default=100)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     client: Mapped[Client] = relationship(back_populates="concepts")
@@ -173,6 +193,16 @@ class Concept(Base):
     @property
     def payroll_code(self) -> str:
         return self.system_code or self.code
+
+    def applies(self, emp: "Employee") -> bool:
+        target = (self.applies_to or "").strip()
+        if not target:
+            return True
+        if target == "en_convenio":
+            return emp.en_convenio
+        if target == "fuera_convenio":
+            return not emp.en_convenio
+        return emp.convenio.strip().lower() == target.lower()
 
 
 class SalaryScale(Base):

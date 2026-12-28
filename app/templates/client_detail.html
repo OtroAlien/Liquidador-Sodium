@@ -97,24 +97,45 @@
 </section>
 
 {% elif tab == 'empleados' %}
+{% set convenios = client.employees|map(attribute='convenio')|select|unique|list %}
+{% macro emp_fields(px, e, inner=False) %}
+  {% if not inner %}<div class="form-grid">{% endif %}
+  {% if e %}<input type="hidden" name="legajo" value="{{ e.legajo }}">{% endif %}
+  <div class="field span-2"><label for="{{ px }}-nom" class="req">Apellido y nombre</label><input id="{{ px }}-nom" name="full_name" required placeholder="Pérez, Juan" value="{{ e.full_name if e }}"></div>
+  <div class="field"><label for="{{ px }}-cuil">CUIL</label><input id="{{ px }}-cuil" name="cuil" inputmode="numeric" placeholder="20-12345678-9" pattern="[0-9.\- ]{11,14}" title="11 números, con o sin guiones" value="{{ e.cuil if e }}"></div>
+  <div class="field"><label for="{{ px }}-ing">Fecha de ingreso</label><input id="{{ px }}-ing" name="hire_date" type="date" value="{{ e.hire_date.isoformat() if e and e.hire_date }}" aria-describedby="{{ px }}-ing-h"><span class="help" id="{{ px }}-ing-h">Se usa para la antigüedad.</span></div>
+  <div class="field"><label for="{{ px }}-conv">Convenio</label><input id="{{ px }}-conv" name="convenio" list="e-convs" placeholder="Fuera de convenio" value="{{ e.convenio if e }}" aria-describedby="{{ px }}-conv-h"><span class="help" id="{{ px }}-conv-h">Vacío = fuera de convenio. Ej.: CCT 130/75.</span></div>
+  <div class="field"><label for="{{ px }}-cat">Categoría</label><input id="{{ px }}-cat" name="category" list="e-cats" value="{{ e.category if e }}" aria-describedby="{{ px }}-cat-h"><span class="help" id="{{ px }}-cat-h">Toma el básico de la escala con este nombre.</span></div>
+  <div class="field"><label for="{{ px }}-sue">Sueldo pactado</label><input id="{{ px }}-sue" name="basic_salary" inputmode="decimal" data-money placeholder="2500000,00" value="{{ e.basic_salary|money if e and e.basic_salary is not none }}" aria-describedby="{{ px }}-sue-h"><span class="help" id="{{ px }}-sue-h">Si lo cargás, reemplaza el básico de escala. Para fuera de convenio o quien cobra por encima.</span></div>
+  <div class="field"><label for="{{ px }}-sin">Sindicato</label><input id="{{ px }}-sin" name="union_name" list="e-sins" value="{{ e.union_name if e }}"></div>
+  {% if not inner %}</div>{% endif %}
+{% endmacro %}
+<datalist id="e-cats">{% for c in client.employees|map(attribute='category')|select|unique %}<option value="{{ c }}">{% endfor %}</datalist>
+<datalist id="e-sins">{% for u in all_unions %}<option value="{{ u.name }}">{% endfor %}</datalist>
+<datalist id="e-convs"><option value="Fuera de convenio">{% for c in convenios %}<option value="{{ c }}">{% endfor %}</datalist>
 <section class="panel flush" data-table id="tabla-nomina" data-page-size="50">
   <div class="panel-head"><h2>Nómina</h2><span class="hint">{{ activos }} activos de {{ client.employees|length }}</span><div class="spacer"></div>{{ import_box('empleados', 'nómina') }}</div>
   {{ ui.toolbar('Buscar por legajo, nombre, CUIL o categoría', [('estado', 'Estado', [('activo', 'Activos'), ('baja', 'De baja')])]) }}
   <div class="table-wrap">
   <table class="responsive">
-    <thead><tr><th data-sort="num">Legajo</th><th data-sort="text">Apellido y nombre</th><th>CUIL</th><th data-sort="text">Categoría</th><th data-sort="date">Ingreso</th><th data-sort="text">Sindicato</th><th class="actions"></th></tr></thead>
+    <thead><tr><th data-sort="num">Legajo</th><th data-sort="text">Apellido y nombre</th><th>CUIL</th><th data-sort="text">Categoría</th><th data-sort="date">Ingreso</th><th data-sort="text">Convenio</th><th class="num">Sueldo pactado</th><th class="actions"></th></tr></thead>
     <tbody>
     {% for e in client.employees %}
     <tr class="{{ '' if e.active else 'inactive' }}" data-estado="{{ 'activo' if e.active else 'baja' }}">
       <td data-label="Legajo" class="tabular">{{ e.legajo }}</td>
       <td class="primary-cell"><strong>{{ e.full_name }}</strong>{% if not e.active %} <span class="badge b-neutral">De baja</span>{% endif %}</td>
       <td data-label="CUIL" class="tabular nowrap">{{ e.cuil or '—' }}</td><td data-label="Categoría">{{ e.category or '—' }}</td>
-      <td data-label="Ingreso" class="nowrap">{{ e.hire_date|fecha or '—' }}</td><td data-label="Sindicato">{{ e.union_name or '—' }}</td>
-      <td class="actions"><form method="post" action="/clientes/{{ client.id }}/empleados/{{ e.id }}/activo" class="inline"
+      <td data-label="Ingreso" class="nowrap">{{ e.hire_date|fecha or '—' }}</td>
+      <td data-label="Convenio">{% if e.en_convenio %}{{ e.convenio }}{% else %}<span class="badge b-neutral">Fuera de convenio</span>{% endif %}</td>
+      <td data-label="Sueldo pactado" class="num tabular">{{ e.basic_salary|money if e.basic_salary is not none else '—' }}</td>
+      <td class="actions"><div class="row"><button type="button" class="link" data-edit-row="edit-e{{ e.id }}" aria-expanded="false" aria-controls="edit-e{{ e.id }}">Editar</button><form method="post" action="/clientes/{{ client.id }}/empleados/{{ e.id }}/activo" class="inline"
         {% if e.active %}data-confirm="{{ e.full_name }} (legajo {{ e.legajo }}) deja de tomarse en cuenta en las próximas validaciones y preliquidaciones. Se puede reactivar." data-confirm-title="Dar de baja" data-confirm-ok="Dar de baja" data-confirm-danger{% endif %}>
-        <button class="link subtle">{{ 'Dar de baja' if e.active else 'Reactivar' }}</button></form></td>
+        <button class="link subtle">{{ 'Dar de baja' if e.active else 'Reactivar' }}</button></form></div></td>
     </tr>
-    {% else %}{{ ui.empty('Todavía no hay empleados', 'Importalos desde la plantilla o agregalos abajo.', 7) }}{% endfor %}
+    <tr class="edit-row" id="edit-e{{ e.id }}" hidden><td colspan="8" style="background:var(--surface-2);padding:16px 20px">
+      <form method="post" action="/clientes/{{ client.id }}/empleados/{{ e.id }}">{{ emp_fields('e' ~ e.id, e) }}
+        <div class="row" style="margin-top:12px"><button class="primary">Guardar legajo {{ e.legajo }}</button><button type="button" class="ghost" data-edit-row="edit-e{{ e.id }}">Cancelar</button></div></form></td></tr>
+    {% else %}{{ ui.empty('Todavía no hay empleados', 'Importalos desde la plantilla o agregalos abajo.', 8) }}{% endfor %}
     </tbody>
   </table>
   </div>
@@ -125,10 +146,7 @@
   <form method="post" action="/clientes/{{ client.id }}/empleados">
     <div class="form-grid">
       <div class="field"><label for="e-leg" class="req">Legajo</label><input id="e-leg" name="legajo" required inputmode="numeric"></div>
-      <div class="field span-2"><label for="e-nom" class="req">Apellido y nombre</label><input id="e-nom" name="full_name" required placeholder="Pérez, Juan"></div>
-      <div class="field"><label for="e-cuil">CUIL</label><input id="e-cuil" name="cuil" inputmode="numeric" placeholder="20-12345678-9" pattern="[0-9.\- ]{11,14}" title="11 números, con o sin guiones"></div>
-      <div class="field"><label for="e-cat">Categoría</label><input id="e-cat" name="category" list="e-cats"><datalist id="e-cats">{% for c in client.employees|map(attribute='category')|select|unique %}<option value="{{ c }}">{% endfor %}</datalist></div>
-      <div class="field"><label for="e-sin">Sindicato</label><input id="e-sin" name="union_name" list="e-sins"><datalist id="e-sins">{% for u in all_unions %}<option value="{{ u.name }}">{% endfor %}</datalist></div>
+      {{ emp_fields('e', None, inner=True) }}
     </div>
     <div class="row" style="margin-top:14px"><button class="primary">Agregar empleado</button></div>
   </form>
@@ -136,19 +154,22 @@
 
 {% elif tab == 'conceptos' %}
 <section class="panel flush" data-table id="tabla-conceptos">
-  <div class="panel-head"><h2>Tabla de conceptos</h2><div class="spacer"></div>{{ import_box('conceptos', 'conceptos') }}</div>
+  <div class="panel-head"><h2>Tabla de conceptos</h2><div class="spacer"></div>
+    <form method="post" action="/clientes/{{ client.id }}/conceptos/base" class="inline" data-confirm="Se agregan los conceptos que falten: básico, vacaciones, días no trabajados, horas extra, jubilación 11%, PAMI 3% y obra social 3%. Antigüedad, presentismo y cuota sindical quedan desactivados y sin porcentaje, para que completes los de tu convenio. No se modifica ningún concepto que ya exista." data-confirm-title="Cargar conceptos base" data-confirm-ok="Cargar">
+      <button class="sm">Cargar conceptos base</button></form>
+    {{ import_box('conceptos', 'conceptos') }}</div>
   <div class="panel-body" style="padding-bottom:0"><p class="small muted">Los códigos de la planilla de novedades se interpretan solo con esta tabla. La forma de cálculo define cómo se arma la preliquidación. Un concepto "informativo" no lleva importe.</p></div>
   {{ ui.toolbar('Buscar por código o descripción', [('clase', 'Clase', CONCEPTO_CLASES.items()|list), ('estado', 'Estado', [('activo', 'Activos'), ('inactivo', 'Inactivos')])]) }}
   <div class="table-wrap">
   <table class="responsive">
-    <thead><tr><th>Código</th><th>Sistema</th><th>Descripción</th><th>Tipo</th><th>Clase</th><th>Cálculo</th><th class="num">Divisor</th><th class="num">Factor</th><th class="num">Valor / %</th><th class="actions"></th></tr></thead>
+    <thead><tr><th>Código</th><th>Sistema</th><th>Descripción</th><th>Tipo</th><th>Clase</th><th>Cálculo</th><th>Se aplica a</th><th class="num">Divisor</th><th class="num">Factor</th><th class="num">Valor / %</th><th class="actions"></th></tr></thead>
     <tbody>
     {% for c in client.concepts %}
     <tr class="{{ '' if c.active else 'inactive' }}" data-clase="{{ c.concept_class }}" data-estado="{{ 'activo' if c.active else 'inactivo' }}">
-      <td class="primary-cell"><strong class="mono">{{ c.code }}</strong>{% if c.automatic %} <span class="chip" data-tip="Se aplica a todos los empleados">Automático</span>{% endif %}</td>
+      <td class="primary-cell"><strong class="mono">{{ c.code }}</strong>{% if c.automatic %} <span class="chip" data-tip="Se calcula solo, sin novedad">Automático</span>{% endif %}</td>
       <td data-label="Sistema" class="mono">{{ c.system_code or '—' }}</td><td data-label="Descripción">{{ c.description }}</td>
       <td data-label="Tipo">{{ NOVEDAD_TIPOS.get(c.novedad_tipo, c.novedad_tipo) }}</td><td data-label="Clase">{{ CONCEPTO_CLASES.get(c.concept_class) }}</td>
-      <td data-label="Cálculo" class="small" style="max-width:220px">{{ CALC_MODOS.get(c.calc_mode, c.calc_mode) }}</td><td data-label="Divisor" class="num">{{ c.divisor or '—' }}</td><td data-label="Factor" class="num">{{ c.factor }}</td>
+      <td data-label="Cálculo" class="small" style="max-width:220px">{{ CALC_MODOS.get(c.calc_mode, c.calc_mode) }}</td><td data-label="Se aplica a" class="small">{{ APLICA_A.get(c.applies_to, c.applies_to) }}{% if c.base_codes %}<div class="muted">Base: <span class="mono">{{ c.base_codes }}</span></div>{% endif %}</td><td data-label="Divisor" class="num">{{ c.divisor or '—' }}</td><td data-label="Factor" class="num">{{ c.factor }}</td>
       <td data-label="Valor / %" class="num">{{ c.unit_value|money if c.unit_value is not none else (c.percentage ~ ' %' if c.percentage is not none else '—') }}</td>
       <td class="actions"><div class="row">
         <button type="button" class="link" data-edit-row="edit-c{{ c.id }}" aria-expanded="false" aria-controls="edit-c{{ c.id }}">Editar</button>
@@ -156,8 +177,8 @@
           {% if c.active %}data-confirm="El código {{ c.code }} deja de reconocerse en las novedades nuevas. Se puede volver a activar." data-confirm-title="Desactivar concepto" data-confirm-ok="Desactivar" data-confirm-danger{% endif %}>
           <button class="link subtle">{{ 'Desactivar' if c.active else 'Activar' }}</button></form></div></td>
     </tr>
-    <tr class="edit-row" id="edit-c{{ c.id }}" hidden><td colspan="10" style="background:var(--surface-2);padding:16px 20px">{% with concept=c %}{% include "_concept_form.html" %}{% endwith %}</td></tr>
-    {% else %}{{ ui.empty('Todavía no hay conceptos', 'Importalos desde la plantilla o agregalos abajo.', 10) }}{% endfor %}
+    <tr class="edit-row" id="edit-c{{ c.id }}" hidden><td colspan="11" style="background:var(--surface-2);padding:16px 20px">{% with concept=c %}{% include "_concept_form.html" %}{% endwith %}</td></tr>
+    {% else %}{{ ui.empty('Todavía no hay conceptos', 'Usá "Cargar conceptos base", importalos desde la plantilla o agregalos abajo.', 11) }}{% endfor %}
     </tbody>
   </table>
   </div>

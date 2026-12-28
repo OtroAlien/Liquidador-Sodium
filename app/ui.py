@@ -31,6 +31,8 @@ ACTION_LABELS = {
     "documento_guardado": "Subió un archivo",
     "empleado_alta": "Reactivó un empleado",
     "empleado_baja": "Dio de baja un empleado",
+    "empleado_editado": "Editó un empleado",
+    "conceptos_base_agregados": "Agregó los conceptos base",
     "empleado_creado": "Agregó un empleado",
     "escala_guardada": "Guardó una escala",
     "escalas_importadas": "Importó escalas",

@@ -54,7 +54,30 @@ def init_engine(url: str | None = None):
     from . import models  # noqa: F401  (registra tablas)
 
     Base.metadata.create_all(_engine)
+    _add_missing_columns(_engine)
     return _engine
+
+
+def _add_missing_columns(engine) -> None:
+    """Agrega a las tablas existentes las columnas nuevas del modelo (solo agrega, nunca borra ni cambia)."""
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in have:
+                    continue
+                ddl = col.type.compile(dialect=engine.dialect)
+                default = col.default.arg if col.default is not None and not callable(col.default.arg) else None
+                if col.nullable or default is None:
+                    conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {ddl}'))
+                else:
+                    lit = f"'{default}'" if isinstance(default, str) else str(int(default) if isinstance(default, bool) else default)
+                    conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {ddl} NOT NULL DEFAULT {lit}'))
 
 
 def get_engine():

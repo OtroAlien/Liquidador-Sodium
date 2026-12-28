@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from . import audit, guia, importers, storage, ui, workflow
 from .db import get_db
 from .models import (
+    APLICA_A,
     CALC_MODOS,
     CONCEPTO_CLASES,
     DOC_TIPOS,
@@ -42,7 +43,7 @@ templates.env.globals.update(STATUS_LABELS=workflow.STATUS_LABELS, STAGES=workfl
                              STAGE_BY_KEY=workflow.STAGE_BY_KEY,
                              STAGE_ORDER={s.key: i for i, s in enumerate(workflow.STAGES)}, DOC_TIPOS=DOC_TIPOS,
                              PERIOD_STATUS_LABELS=workflow.PERIOD_STATUS_LABELS, NOVEDAD_TIPOS=NOVEDAD_TIPOS,
-                             CALC_MODOS=CALC_MODOS, CONCEPTO_CLASES=CONCEPTO_CLASES, PARTES=guia.PARTES,
+                             CALC_MODOS=CALC_MODOS, APLICA_A=APLICA_A, CONCEPTO_CLASES=CONCEPTO_CLASES, PARTES=guia.PARTES,
                              PARTE_DE=guia.PARTE_DE, GUIAS=guia.GUIAS, PARA_TODO_EL_ESTUDIO=guia.PARA_TODO_EL_ESTUDIO)
 MAX_UPLOAD = 25 * 1024 * 1024
 MESES = ["", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre",
@@ -323,21 +324,65 @@ def client_toggle(request: Request, client_id: int, user: str = Depends(current_
 
 # --- nómina
 
+def _employee_fields(full_name: str, cuil: str, category: str, union_name: str, convenio: str,
+                    hire_date: str, basic_salary: str) -> dict:
+    from . import tabular
+    salary = dec(basic_salary)
+    if salary is not None and salary <= 0:
+        raise ValueError("El sueldo pactado tiene que ser mayor a cero")
+    conv = convenio.strip()
+    if conv.lower() in ("fuera de convenio", "fuera", "fc"):
+        conv = ""
+    return {"full_name": full_name.strip(), "cuil": cuil.strip(), "category": category.strip(),
+            "union_name": union_name.strip(), "convenio": conv,
+            "hire_date": tabular.parse_date(hire_date) if hire_date.strip() else None, "basic_salary": salary}
+
+
 @router.post("/clientes/{client_id}/empleados")
 def employee_add(request: Request, client_id: int, legajo: str = Form(...), full_name: str = Form(...),
                  cuil: str = Form(""), category: str = Form(""), union_name: str = Form(""),
+                 convenio: str = Form(""), hire_date: str = Form(""), basic_salary: str = Form(""),
                  user: str = Depends(current_user), db: Session = Depends(get_db)):
     client = get_client(db, client_id)
     legajo = legajo.strip()
     if any(e.legajo == legajo for e in client.employees):
         flash(request, f"El legajo {legajo} ya existe", "error")
         return back(f"/clientes/{client_id}?tab=empleados")
-    emp = Employee(client_id=client.id, legajo=legajo, full_name=full_name.strip(), cuil=cuil.strip(),
-                   category=category.strip(), union_name=union_name.strip())
+    try:
+        fields = _employee_fields(full_name, cuil, category, union_name, convenio, hire_date, basic_salary)
+    except ValueError as exc:
+        flash(request, str(exc), "error")
+        return back(f"/clientes/{client_id}?tab=empleados")
+    emp = Employee(client_id=client.id, legajo=legajo, **fields)
     db.add(emp)
     db.flush()
-    audit.log(db, user, "empleado_creado", entity="empleado", entity_id=emp.id, client_id=client.id, legajo=legajo)
+    audit.log(db, user, "empleado_creado", entity="empleado", entity_id=emp.id, client_id=client.id, legajo=legajo,
+              convenio=emp.convenio or "fuera de convenio",
+              sueldo_pactado=str(emp.basic_salary) if emp.basic_salary is not None else "")
     db.commit()
+    return back(f"/clientes/{client_id}?tab=empleados")
+
+
+@router.post("/clientes/{client_id}/empleados/{emp_id}")
+def employee_edit(request: Request, client_id: int, emp_id: int, full_name: str = Form(...),
+                  cuil: str = Form(""), category: str = Form(""), union_name: str = Form(""),
+                  convenio: str = Form(""), hire_date: str = Form(""), basic_salary: str = Form(""),
+                  user: str = Depends(current_user), db: Session = Depends(get_db)):
+    emp = db.get(Employee, emp_id)
+    if emp is None or emp.client_id != client_id:
+        raise _not_found()
+    try:
+        fields = _employee_fields(full_name, cuil, category, union_name, convenio, hire_date, basic_salary)
+    except ValueError as exc:
+        flash(request, str(exc), "error")
+        return back(f"/clientes/{client_id}?tab=empleados")
+    before = {k: str(getattr(emp, k) or "") for k in fields}
+    for k, v in fields.items():
+        setattr(emp, k, v)
+    audit.log(db, user, "empleado_editado", entity="empleado", entity_id=emp.id, client_id=client_id,
+              legajo=emp.legajo, antes=before, despues={k: str(v or "") for k, v in fields.items()})
+    db.commit()
+    flash(request, f"Legajo {emp.legajo} guardado")
     return back(f"/clientes/{client_id}?tab=empleados")
 
 
@@ -401,6 +446,8 @@ async def concept_save(request: Request, client_id: int, user: str = Depends(cur
             "percentage": dec(form.get("percentage")),
             "automatic": form.get("automatic") == "on",
             "order_index": int(form.get("order_index") or 100),
+            "applies_to": str(form.get("applies_to", "")).strip(),
+            "base_codes": " ".join(str(form.get("base_codes", "")).upper().replace(",", " ").split()),
         }
     except ValueError as exc:
         flash(request, str(exc), "error")
@@ -424,6 +471,17 @@ async def concept_save(request: Request, client_id: int, user: str = Depends(cur
               codigo=code, antes=before, despues={k: str(v) for k, v in values.items()})
     db.commit()
     flash(request, f"Concepto {code} guardado")
+    return back(f"/clientes/{client_id}?tab=conceptos")
+
+
+@router.post("/clientes/{client_id}/conceptos/base")
+def concepts_starter(request: Request, client_id: int, user: str = Depends(current_user),
+                     db: Session = Depends(get_db)):
+    client = get_client(db, client_id)
+    n = importers.add_starter_concepts(db, client, user)
+    db.commit()
+    flash(request, f"Se agregaron {n} conceptos base. Revisá los porcentajes de convenio antes de liquidar."
+          if n else "Ya estaban todos los conceptos base")
     return back(f"/clientes/{client_id}?tab=conceptos")
 
 

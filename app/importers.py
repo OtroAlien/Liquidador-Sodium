@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import audit, tabular
-from .models import CALC_MODOS, CONCEPTO_CLASES, NOVEDAD_TIPOS, Client, Concept, Employee, SalaryScale
+from .models import APLICA_A, CALC_MODOS, CONCEPTO_CLASES, NOVEDAD_TIPOS, Client, Concept, Employee, SalaryScale
 
 EMP_ALIASES = {
     "legajo": ["legajo", "nro legajo", "numero de legajo"],
@@ -19,6 +19,8 @@ EMP_ALIASES = {
     "categoria": ["categoria", "cat", "categoria convenio"],
     "ingreso": ["fecha ingreso", "ingreso", "fecha de ingreso"],
     "sindicato": ["sindicato", "gremio"],
+    "convenio": ["convenio", "cct", "convenio colectivo"],
+    "sueldo": ["sueldo pactado", "sueldo", "basico pactado", "remuneracion pactada"],
 }
 CONCEPT_ALIASES = {
     "codigo": ["codigo", "cod", "codigo cliente"],
@@ -33,6 +35,8 @@ CONCEPT_ALIASES = {
     "porcentaje": ["porcentaje", "%"],
     "automatico": ["automatico", "auto"],
     "orden": ["orden"],
+    "aplica": ["aplica a", "se aplica a", "aplica"],
+    "base": ["base", "base de calculo", "sobre"],
 }
 SCALE_ALIASES = {
     "categoria": ["categoria", "cat"],
@@ -101,6 +105,14 @@ def import_employees(db: Session, client: Client, filename: str, content: bytes,
         emp.category = tabular.cell_str(data.get("categoria")) or emp.category
         emp.hire_date = hire or emp.hire_date
         emp.union_name = tabular.cell_str(data.get("sindicato")) or emp.union_name
+        if "convenio" in data:
+            conv = tabular.cell_str(data.get("convenio"))
+            emp.convenio = "" if conv.lower() in ("fuera de convenio", "fuera", "fc") else conv
+        if "sueldo" in data and tabular.cell_str(data.get("sueldo")):
+            try:
+                emp.basic_salary = tabular.parse_decimal(data.get("sueldo"))
+            except ValueError as exc:
+                errors.append(f"Fila {row}: sueldo pactado: {exc}")
     audit.log(db, actor, "nomina_importada", entity="cliente", entity_id=client.id, client_id=client.id,
               archivo=filename, nuevos=created, actualizados=updated, errores=len(errors))
     return {"creados": created, "actualizados": updated, "errores": errors}
@@ -130,6 +142,8 @@ def import_concepts(db: Session, client: Client, filename: str, content: bytes, 
                 "unit_value": tabular.parse_decimal(data.get("valor")),
                 "percentage": tabular.parse_decimal(data.get("porcentaje")),
                 "automatic": _yes(data.get("automatico")),
+                "applies_to": _applies_from_label(data.get("aplica")),
+                "base_codes": " ".join(tabular.cell_str(data.get("base")).upper().replace(",", " ").split()),
             }
             orden = tabular.parse_decimal(data.get("orden"))
         except ValueError as exc:
@@ -150,6 +164,70 @@ def import_concepts(db: Session, client: Client, filename: str, content: bytes, 
     audit.log(db, actor, "conceptos_importados", entity="cliente", entity_id=client.id, client_id=client.id,
               archivo=filename, nuevos=created, actualizados=updated, errores=len(errors))
     return {"creados": created, "actualizados": updated, "errores": errors}
+
+
+def _applies_from_label(value) -> str:
+    text = tabular.cell_str(value)
+    if not text:
+        return ""
+    low = text.lower()
+    for key, label in APLICA_A.items():
+        if low in (key, label.lower()):
+            return key
+    if "fuera" in low:
+        return "fuera_convenio"
+    if low in ("convenio", "en convenio"):
+        return "en_convenio"
+    return text
+
+
+# Conceptos base para arrancar un cliente nuevo. Solo se cargan las alícuotas que fija la ley (aportes
+# del empleado al SIPA, PAMI y obra social). Lo propio de cada convenio (antigüedad, presentismo, cuota
+# sindical) queda sin porcentaje y desactivado: el liquidador lo completa y lo activa.
+# (código, código sistema, descripción, tipo, clase, cálculo, divisor, factor, %, automático, orden,
+#  aplica a, base, activo)
+STARTER_CONCEPTS = [
+    ("BAS", "", "Sueldo básico (escala o pactado)", "otro", "remunerativo", "basico_escala", None, 1, None, True, 1,
+     "", "", True),
+    ("ANT", "", "Antigüedad (completá el % por año del convenio)", "otro", "remunerativo", "antiguedad", None, 1,
+     None, True, 70, "en_convenio", "BAS", False),
+    ("PRES", "", "Presentismo (completá el % del convenio)", "otro", "remunerativo", "porcentaje_remunerativo",
+     None, 1, None, True, 80, "en_convenio", "BAS ANT", False),
+    ("VAC", "", "Vacaciones (días)", "vacaciones", "remunerativo", "dias_basico", 25, 1, None, False, 20, "", "",
+     True),
+    ("AUS", "", "Días no trabajados", "dias_no_trabajados", "remunerativo", "dias_basico", 30, -1, None, False, 30,
+     "", "", True),
+    ("HE50", "", "Horas extra 50%", "horas_extra", "remunerativo", "horas_basico", 200, "1.5", None, False, 50,
+     "", "", True),
+    ("HE100", "", "Horas extra 100%", "horas_extra", "remunerativo", "horas_basico", 200, 2, None, False, 51,
+     "", "", True),
+    ("JUB", "", "Jubilación (Ley 24.241)", "otro", "descuento", "porcentaje_remunerativo", None, -1, 11, True, 900,
+     "", "REM", True),
+    ("PAMI", "", "Ley 19.032 (PAMI)", "otro", "descuento", "porcentaje_remunerativo", None, -1, 3, True, 905,
+     "", "REM", True),
+    ("OS", "", "Obra social (Ley 23.660)", "otro", "descuento", "porcentaje_remunerativo", None, -1, 3, True, 910,
+     "", "REM", True),
+    ("SIND", "", "Cuota sindical (completá el % del convenio)", "otro", "descuento", "porcentaje_remunerativo",
+     None, -1, None, True, 920, "en_convenio", "REM NOREM", False),
+]
+
+
+def add_starter_concepts(db: Session, client: Client, actor: str) -> int:
+    have = {c.code for c in client.concepts}
+    added = []
+    for (code, sys, desc, tipo, clase, calc, div, fac, pct, auto, order, applies, base, active) in STARTER_CONCEPTS:
+        if code in have:
+            continue
+        db.add(Concept(client_id=client.id, code=code, system_code=sys, description=desc, novedad_tipo=tipo,
+                       concept_class=clase, calc_mode=calc, divisor=Decimal(str(div)) if div else None,
+                       factor=Decimal(str(fac)), percentage=Decimal(str(pct)) if pct else None, automatic=auto,
+                       order_index=order, applies_to=applies, base_codes=base, active=active))
+        added.append(code)
+    if added:
+        db.flush()
+        audit.log(db, actor, "conceptos_base_agregados", entity="cliente", entity_id=client.id, client_id=client.id,
+                  codigos=added)
+    return len(added)
 
 
 def parse_vigencia(value) -> tuple[int, int]:
@@ -212,12 +290,19 @@ TEMPLATES = {
     "novedades": ("Novedades", ["Legajo", "Apellido y nombre", "Código", "Cantidad", "Desde", "Hasta", "Importe",
                                 "Observaciones"],
                   [["101", "Pérez, Juan", "VAC", 14, "01/12/2026", "14/12/2026", None, ""]]),
-    "empleados": ("Nómina", ["Legajo", "Apellido y nombre", "CUIL", "Categoría", "Fecha ingreso", "Sindicato"],
-                  [["101", "Pérez, Juan", "20-12345678-9", "Administrativo A", "01/03/2020", "SEFA"]]),
+    "empleados": ("Nómina", ["Legajo", "Apellido y nombre", "CUIL", "Categoría", "Fecha ingreso", "Sindicato",
+                             "Convenio", "Sueldo pactado"],
+                  [["101", "Pérez, Juan", "20-12345678-9", "Vendedor B", "01/03/2020", "Comercio", "CCT 130/75",
+                    None],
+                   ["102", "Gómez, Ana", "27-12345678-0", "Gerente", "15/06/2018", None, "Fuera de convenio",
+                    "2500000,00"]]),
     "conceptos": ("Conceptos", ["Código", "Código sistema", "Descripción", "Tipo novedad", "Clase", "Cálculo",
-                                "Divisor", "Factor", "Valor unitario", "Porcentaje", "Automático", "Orden"],
+                                "Divisor", "Factor", "Valor unitario", "Porcentaje", "Automático", "Orden",
+                                "Aplica a", "Base"],
                   [["VAC", "150", "Vacaciones", "vacaciones", "remunerativo", "dias_basico", 25, 1, None, None,
-                    "no", 20]]),
+                    "no", 20, "", ""],
+                   ["PRES", "120", "Presentismo", "otro", "remunerativo", "porcentaje_remunerativo", None, 1, None,
+                    8.33, "si", 80, "en_convenio", "BAS ANT"]]),
     "escalas": ("Escalas", ["Categoría", "Básico", "Vigencia desde"], [["Administrativo A", 1000000, "12/2026"]]),
 }
 
@@ -240,6 +325,8 @@ def template_bytes(name: str) -> bytes:
         ref.append(["Tipos de novedad"] + list(NOVEDAD_TIPOS))
         ref.append(["Clases"] + list(CONCEPTO_CLASES))
         ref.append(["Formas de cálculo"] + list(CALC_MODOS))
+        ref.append(["Aplica a"] + [k for k in APLICA_A if k] + ["o el nombre exacto del convenio"])
+        ref.append(["Base", "códigos separados por espacio; REM = total remunerativo, NOREM = no remunerativo"])
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

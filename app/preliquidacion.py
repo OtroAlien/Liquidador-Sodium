@@ -10,10 +10,12 @@ cálculo; los totales suman las líneas ya redondeadas.
 """
 from __future__ import annotations
 
+import calendar
 import io
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 from openpyxl import Workbook, load_workbook
@@ -42,6 +44,7 @@ class Line:
     unit_value: Decimal | None
     amount: Decimal
     source: str  # "automático" o "novedad fila N"
+    calc_mode: str = ""
 
     def as_dict(self) -> dict:
         return {k: (str(v) if isinstance(v, Decimal) else v) for k, v in self.__dict__.items()}
@@ -90,30 +93,45 @@ def resolve_scales(scales: list[SalaryScale], year: int, month: int) -> dict[str
 
 
 def scale_status(client: Client, year: int, month: int) -> dict:
-    """Revisa si la escala está cargada y si tiene vigencia del período (para alertar)."""
+    """Revisa si la escala está cargada y si tiene vigencia del período (para alertar).
+
+    Los empleados con sueldo pactado no dependen de la escala: se listan aparte."""
     resolved = resolve_scales(client.scales, year, month)
-    categories = sorted({e.category for e in client.employees if e.active})
+    active = [e for e in client.employees if e.active]
+    pactados = sorted(e.legajo for e in active if e.basic_salary is not None)
+    categories = sorted({e.category for e in active if e.basic_salary is None})
     missing = [c for c in categories if c not in resolved]
     outdated = {c: f"{resolved[c].valid_month:02d}/{resolved[c].valid_year}" for c in categories
                 if c in resolved and (resolved[c].valid_year, resolved[c].valid_month) != (year, month)}
-    return {"categories": categories, "missing": missing, "outdated": outdated,
+    return {"categories": categories, "missing": missing, "outdated": outdated, "pactados": pactados,
             "current": {c: str(resolved[c].amount) for c in categories if c in resolved}}
 
 
+def years_of_service(hire: date, year: int, month: int) -> int:
+    """Años completos de antigüedad al último día del período."""
+    last = date(year, month, calendar.monthrange(year, month)[1])
+    years = last.year - hire.year - ((last.month, last.day) < (hire.month, hire.day))
+    return max(years, 0)
+
+
+def base_codes(concept: Concept) -> list[str]:
+    return [c for c in re.split(r"[\s,;+]+", (concept.base_codes or "").upper()) if c]
+
+
 def _amount(concept: Concept, basic: Decimal | None, qty: Decimal | None, informed: Decimal | None,
-            rem_total: Decimal) -> tuple[Decimal | None, Decimal | None, str | None]:
-    """Devuelve (valor_unitario, importe, error)."""
+            base: Decimal | None, years: int | None) -> tuple[Decimal | None, Decimal | None, str | None]:
+    """Devuelve (valor_unitario, importe, error). `base` es la base ya resuelta para porcentajes."""
     factor = concept.factor if concept.factor is not None else Decimal(1)
     mode = concept.calc_mode
     if mode == "informativo":
         return None, Decimal("0.00"), None
     if mode == "basico_escala":
         if basic is None:
-            return None, None, "sin básico de escala"
+            return None, None, "sin básico de escala ni sueldo pactado"
         return basic, money(basic * factor), None
     if mode in ("dias_basico", "horas_basico"):
         if basic is None:
-            return None, None, "sin básico de escala"
+            return None, None, "sin básico de escala ni sueldo pactado"
         if not concept.divisor:
             return None, None, f"el concepto {concept.code} no tiene divisor configurado"
         unit = basic / concept.divisor
@@ -121,7 +139,9 @@ def _amount(concept: Concept, basic: Decimal | None, qty: Decimal | None, inform
     if mode == "valor_unitario":
         if concept.unit_value is None:
             return None, None, f"el concepto {concept.code} no tiene valor unitario configurado"
-        return concept.unit_value, money(concept.unit_value * (qty or 0) * factor), None
+        # un concepto automático sin cantidad informada se aplica una vez
+        cantidad = qty if qty is not None else (Decimal(1) if concept.automatic else Decimal(0))
+        return concept.unit_value, money(concept.unit_value * cantidad * factor), None
     if mode == "importe_informado":
         if informed is None:
             return None, None, "falta el importe informado"
@@ -129,8 +149,17 @@ def _amount(concept: Concept, basic: Decimal | None, qty: Decimal | None, inform
     if mode == "porcentaje_remunerativo":
         if concept.percentage is None:
             return None, None, f"el concepto {concept.code} no tiene porcentaje configurado"
-        return concept.percentage, money(rem_total * concept.percentage / 100 * factor), None
+        return concept.percentage, money(base * concept.percentage / 100 * factor), None
+    if mode == "antiguedad":
+        if concept.percentage is None:
+            return None, None, f"el concepto {concept.code} no tiene porcentaje por año configurado"
+        if years is None:
+            return None, None, "falta la fecha de ingreso para calcular la antigüedad"
+        return concept.percentage, money(base * concept.percentage / 100 * years * factor), None
     return None, None, f"forma de cálculo desconocida: {mode}"
+
+
+LATE_MODES = ("porcentaje_remunerativo", "antiguedad")
 
 
 def compute(client: Client, year: int, month: int, novelties: list[NoveltyLine]) -> Result:
@@ -138,8 +167,6 @@ def compute(client: Client, year: int, month: int, novelties: list[NoveltyLine])
     scales = resolve_scales(client.scales, year, month)
     concepts = [c for c in client.concepts if c.active]
     automatic = sorted([c for c in concepts if c.automatic], key=lambda c: c.order_index)
-    auto_first = [c for c in automatic if c.calc_mode != "porcentaje_remunerativo"]
-    auto_last = [c for c in automatic if c.calc_mode == "porcentaje_remunerativo"]
 
     by_emp: dict[int, list[NoveltyLine]] = defaultdict(list)
     for nl in novelties:
@@ -149,17 +176,55 @@ def compute(client: Client, year: int, month: int, novelties: list[NoveltyLine])
     employees: list[Employee] = [e for e in client.employees if e.active or e.id in by_emp]
     for emp in employees:
         scale = scales.get(emp.category)
-        basic = scale.amount if scale else None
-        summary = EmployeeSummary(emp.legajo, emp.full_name, emp.category, basic,
-                                  f"{scale.valid_month:02d}/{scale.valid_year}" if scale else "")
-        if scale:
-            res.scales_used[emp.category] = summary.scale_label
+        if emp.basic_salary is not None:
+            basic = emp.basic_salary
+            label = "sueldo pactado"
+            if emp.en_convenio and scale and emp.basic_salary < scale.amount:
+                res.warnings.append(
+                    f"Legajo {emp.legajo} ({emp.full_name}): el sueldo pactado {emp.basic_salary} es menor que el "
+                    f"básico de convenio de '{emp.category}' ({scale.amount}). Por convenio no puede estar por debajo.")
         else:
-            res.errors.append(f"Legajo {emp.legajo} ({emp.full_name}): no hay escala para la categoría "
-                              f"'{emp.category or 'sin categoría'}'")
+            basic = scale.amount if scale else None
+            label = f"{scale.valid_month:02d}/{scale.valid_year}" if scale else ""
+            if scale:
+                res.scales_used[emp.category] = label
+            else:
+                res.errors.append(f"Legajo {emp.legajo} ({emp.full_name}): no hay escala para la categoría "
+                                  f"'{emp.category or 'sin categoría'}' ni sueldo pactado")
+        summary = EmployeeSummary(emp.legajo, emp.full_name, emp.category, basic, label)
+        years = years_of_service(emp.hire_date, year, month) if emp.hire_date else None
+        mine = [c for c in automatic if c.applies(emp)]
+        auto_first = [c for c in mine if c.calc_mode not in LATE_MODES]
+        auto_last = [c for c in mine if c.calc_mode in LATE_MODES]
+        done: dict[str, Decimal] = defaultdict(lambda: Decimal("0.00"))
+        pending = {c.code for c in mine}
+
+        def resolve_base(concept: Concept) -> tuple[Decimal | None, str | None]:
+            codes = base_codes(concept)
+            if not codes:
+                return (basic, None) if concept.calc_mode == "antiguedad" else (summary.remunerativo, None)
+            total = Decimal("0.00")
+            for code in codes:
+                if code == "REM":
+                    total += summary.remunerativo
+                elif code == "NOREM":
+                    total += summary.no_remunerativo
+                elif code in pending and code != concept.code:
+                    return None, (f"la base usa {code}, que se calcula después; "
+                                  f"poné {code} antes en el orden")
+                else:
+                    total += done[code]
+            return total, None
 
         def add(concept: Concept, qty, informed, source):
-            unit, amount, err = _amount(concept, basic, qty, informed, summary.remunerativo)
+            pending.discard(concept.code)
+            base, err = (None, None)
+            if concept.calc_mode in LATE_MODES:
+                base, err = resolve_base(concept)
+            if not err:
+                if concept.calc_mode == "antiguedad" and years is not None:
+                    qty = Decimal(years)
+                unit, amount, err = _amount(concept, basic, qty, informed, base, years)
             if err:
                 res.errors.append(f"Legajo {emp.legajo}, concepto {concept.code}: {err}")
                 return
@@ -167,8 +232,9 @@ def compute(client: Client, year: int, month: int, novelties: list[NoveltyLine])
                 res.warnings.append(f"Legajo {emp.legajo}: el concepto {concept.code} es informativo "
                                     "(sin importe en la preliquidación)")
             line = Line(emp.legajo, emp.full_name, emp.category, concept.code, concept.payroll_code,
-                        concept.description, concept.concept_class, qty, unit, amount, source)
+                        concept.description, concept.concept_class, qty, unit, amount, source, concept.calc_mode)
             res.lines.append(line)
+            done[concept.code] += amount
             if concept.concept_class == "remunerativo":
                 summary.remunerativo += amount
             elif concept.concept_class == "no_remunerativo":
@@ -194,7 +260,7 @@ MONEY_FMT = '#,##0.00'
 
 DETAIL_HEADERS = ["Legajo", "Empleado", "Categoría", "Código cliente", "Código sistema", "Concepto", "Clase",
                   "Cantidad", "Valor unitario", "Importe", "Origen"]
-SUMMARY_HEADERS = ["Legajo", "Empleado", "Categoría", "Básico", "Escala vigente desde", "Remunerativo",
+SUMMARY_HEADERS = ["Legajo", "Empleado", "Categoría", "Básico", "Básico tomado de", "Remunerativo",
                    "No remunerativo", "Descuentos", "Neto"]
 
 

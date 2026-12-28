@@ -292,7 +292,7 @@
       <thead><tr><th data-sort="num">Legajo</th><th data-sort="text">Empleado</th><th data-sort="text">Categoría</th><th class="num" data-sort="num">Básico</th><th class="num" data-sort="num">Remunerativo</th><th class="num" data-sort="num">No remunerativo</th><th class="num" data-sort="num">Descuentos</th><th class="num" data-sort="num">Neto</th></tr></thead>
       <tbody>
       {% for s in preliq.resumen %}
-      <tr><td data-label="Legajo" class="tabular">{{ s.legajo }}</td><td class="primary-cell">{{ s.employee }}</td><td data-label="Categoría">{{ s.category }} <span class="sub">escala {{ s.scale_label }}</span></td><td data-label="Básico" class="num">{{ s.basic|money }}</td>
+      <tr><td data-label="Legajo" class="tabular">{{ s.legajo }}</td><td class="primary-cell">{{ s.employee }}</td><td data-label="Categoría">{{ s.category }} <span class="sub">{{ s.scale_label if s.scale_label == 'sueldo pactado' else 'escala ' ~ s.scale_label }}</span></td><td data-label="Básico" class="num">{{ s.basic|money }}</td>
         <td data-label="Remunerativo" class="num">{{ s.remunerativo|money }}</td><td data-label="No remunerativo" class="num">{{ s.no_remunerativo|money }}</td><td data-label="Descuentos" class="num">{{ s.descuentos|money }}</td><td data-label="Neto" class="num"><strong>{{ s.neto|money }}</strong></td></tr>
       {% endfor %}
       </tbody>
@@ -308,7 +308,7 @@
             <tbody>
             {% for l in preliq.lineas %}
             <tr><td class="tabular">{{ l.legajo }}</td><td class="mono">{{ l.code }}</td><td class="mono">{{ l.payroll_code }}</td><td>{{ l.description }}</td><td class="num">{{ l.quantity if l.quantity not in (None, 'None') else '' }}</td>
-              <td class="num">{{ l.unit_value if l.unit_value not in (None, 'None') else '' }}</td><td class="num">{{ l.amount|money }}</td><td class="small muted">{{ l.source }}</td></tr>
+              <td class="num">{% if l.unit_value not in (None, 'None') %}{{ (l.unit_value|replace('.', ',')) ~ ' %' if l.calc_mode in ('porcentaje_remunerativo', 'antiguedad') else l.unit_value|money }}{% endif %}</td><td class="num">{{ l.amount|money }}</td><td class="small muted">{{ l.source }}</td></tr>
             {% endfor %}
             </tbody>
           </table>
