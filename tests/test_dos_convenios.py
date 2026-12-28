@@ -82,3 +82,45 @@ def test_antiguedad_cuenta_anios_completos():
     assert preliquidacion.years_of_service(date(2021, 12, 31), 2026, 12) == 5
     assert preliquidacion.years_of_service(date(2022, 1, 1), 2026, 12) == 4
     assert preliquidacion.years_of_service(date(2026, 12, 15), 2026, 12) == 0
+
+
+def _ajuste(session, c, code, kind, value=None, legajo=None, desde=(YEAR, MONTH), hasta=(YEAR, MONTH)):
+    from app.models import Adjustment
+    con = next(x for x in c.concepts if x.code == code)
+    emp = next((e for e in c.employees if e.legajo == legajo), None)
+    session.add(Adjustment(client_id=c.id, concept_id=con.id, employee_id=emp.id if emp else None, kind=kind,
+                           value=Decimal(value) if value is not None else None, from_year=desde[0],
+                           from_month=desde[1], to_year=hasta[0] if hasta else None,
+                           to_month=hasta[1] if hasta else None, reason="caso de prueba", created_by="test"))
+    session.flush()
+    session.refresh(c)
+
+
+def test_ajuste_porcentaje_de_antiguedad_por_encima_del_convenio(session):
+    c = _empresa(session)
+    _ajuste(session, c, "ANT", "porcentaje", "2", legajo="1", hasta=None)
+    res = preliquidacion.compute(c, YEAR, MONTH, [])
+    by = {(ln.legajo, ln.code): ln.amount for ln in res.lines}
+    assert by[("1", "ANT")] == Decimal("120000.00")           # 1.200.000 × 2% × 5
+    assert by[("1", "PRES")] == Decimal("109956.00")          # (1.200.000 + 120.000) × 8,33%
+    assert any("ANT" in a and "caso de prueba" in a for a in res.adjustments)
+
+
+def test_ajuste_importe_fijo_no_aplicar_y_concepto_agregado(session):
+    c = _empresa(session)
+    _ajuste(session, c, "SIND", "no_aplicar", legajo="1")
+    _ajuste(session, c, "HE50", "importe", "50000", legajo="2")      # pago excepcional sin novedad
+    _ajuste(session, c, "OS", "importe", "70000", legajo="2")         # descuento: el signo lo pone el concepto
+    res = preliquidacion.compute(c, YEAR, MONTH, [])
+    by = {(ln.legajo, ln.code): ln.amount for ln in res.lines}
+    assert ("1", "SIND") not in by
+    assert by[("2", "HE50")] == Decimal("50000.00")
+    assert by[("2", "JUB")] == Decimal("-280500.00")          # 11% de 2.550.000: el agregado entra en la base
+    assert by[("2", "OS")] == Decimal("-70000.00")
+
+
+def test_ajuste_fuera_del_rango_no_aplica(session):
+    c = _empresa(session)
+    _ajuste(session, c, "BAS", "importe", "1", legajo="2", desde=(YEAR + 1, 1), hasta=None)
+    res = preliquidacion.compute(c, YEAR, MONTH, [])
+    assert {(ln.legajo, ln.code): ln.amount for ln in res.lines}[("2", "BAS")] == Decimal("2500000.00")

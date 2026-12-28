@@ -569,3 +569,20 @@ button.link.subtle:hover { color: var(--err); }
 }
 .nav-section { color: var(--muted); }
 .summary a.zero .n { color: #8a94a6; }
+
+/* ---------- primeros pasos */
+.progress { height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+ol.tutorial { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3, 12px); }
+.tut-step { display: grid; grid-template-columns: 36px 1fr auto; gap: var(--s4, 16px); align-items: start; margin: 0; }
+.tut-step h2 { margin: 0 0 4px; font-size: var(--fs-md, 15px); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tut-step p { margin: 0 0 4px; }
+.tut-num { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 600;
+  background: var(--surface-3); color: var(--muted); }
+.tut-num svg { width: 16px; height: 16px; }
+.tut-step.done .tut-num { background: var(--ok-bg, #e7f6ec); color: var(--ok, #1a7f37); }
+.tut-step.next { border-color: var(--accent); box-shadow: var(--ring); }
+.tut-step.next .tut-num { background: var(--accent); color: #fff; }
+.tut-step.done .tut-body p { color: var(--muted); }
+@media (max-width: 860px) { .tut-step { grid-template-columns: 32px 1fr; } .tut-step > .btn { grid-column: 2; justify-self: start; } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

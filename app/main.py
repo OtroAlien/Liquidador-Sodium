@@ -10,7 +10,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import config, db, workflow
 from .demo_views import router as demo_router
-from .web import LoginRequired, router
+from .web import LoginRequired, PasswordChangeRequired, router
 
 
 def create_app(db_url: str | None = None) -> FastAPI:
@@ -35,6 +35,10 @@ def create_app(db_url: str | None = None) -> FastAPI:
     async def _login(request: Request, exc: LoginRequired):
         return RedirectResponse("/login", status_code=303)
 
+    @app.exception_handler(PasswordChangeRequired)
+    async def _change(request: Request, exc: PasswordChangeRequired):
+        return RedirectResponse("/cuenta/contrasena", status_code=303)
+
     return app
 
 
@@ -49,11 +53,18 @@ def _bootstrap_admin(s):
 
     username = os.environ.get("LIQ_ADMIN_USER", "").strip()
     password = os.environ.get("LIQ_ADMIN_PASSWORD", "")
+    if not s.scalar(select(func.count()).select_from(User).where(User.is_admin.is_(True))):
+        # bases anteriores a los usuarios con permisos: el usuario inicial (o el primero) queda como administrador
+        first = (s.scalar(select(User).where(User.username == username)) if username else None) or \
+            s.scalar(select(User).order_by(User.id))
+        if first is not None:
+            first.is_admin = True
+            s.commit()
     if not username or len(password) < 10:
         return
     if s.scalar(select(func.count()).select_from(User)):
         return
-    s.add(User(username=username, password_hash=hash_password(password)))
+    s.add(User(username=username, password_hash=hash_password(password), is_admin=True))
     audit.log(s, "sistema", "usuario_inicial_creado", entity="usuario", usuario=username)
     s.commit()
 

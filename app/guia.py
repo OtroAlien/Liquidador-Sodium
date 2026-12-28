@@ -170,3 +170,89 @@ def partes_de(period) -> list[dict]:
             estado = "pendiente"
         out.append({"parte": p, "stages": stages, "hechas": done, "total": len(stages), "estado": estado})
     return out
+
+
+# ------------------------------------------------------------------ primeros pasos
+
+@dataclass(frozen=True)
+class Paso:
+    titulo: str
+    que_hacer: str
+    donde: str          # enlace a la pantalla donde se hace
+    boton: str
+    hecho: bool | None  # None = opcional / no se puede saber
+    tip: str = ""
+
+
+def tutorial_steps(client) -> list[Paso]:
+    """Recorrido para probar la app con una empresa propia. Cada paso se marca hecho mirando los
+    datos reales de esa empresa (nada se simula)."""
+    from . import preliquidacion
+
+    if client is None:
+        return [Paso("Creá tu empresa de prueba",
+                     "Con el nombre y el CUIT alcanza. El resto lo podés completar después.",
+                     "/clientes/nuevo", "Crear empresa", False)]
+    cid = client.id
+    base = f"/clientes/{cid}"
+    concepts = [c for c in client.concepts if c.active]
+    codes = {c.code for c in client.concepts}
+    pct_modes = ("porcentaje_remunerativo", "antiguedad")
+    sin_pct = [c.code for c in concepts if c.calc_mode in pct_modes and c.percentage is None]
+    convenio_activos = [c for c in concepts if c.applies_to and c.applies_to != "fuera_convenio"]
+    emps = [e for e in client.employees if e.active]
+    en_conv = [e for e in emps if e.en_convenio]
+    fuera = [e for e in emps if not e.en_convenio]
+    periods = sorted(client.periods, key=lambda p: (p.year, p.month), reverse=True)
+    last = periods[0] if periods else None
+
+    def st(key):
+        return workflow.stage(last, key).status if last else "pendiente"
+
+    done = ("completada", "aprobada", "confirmada", "no_corresponde")
+    status = preliquidacion.scale_status(client, last.year, last.month) if last else None
+    escala_ok = bool(en_conv) and (status["missing"] == [] if status else
+                                   all(any(s.category == e.category for s in client.scales) for e in en_conv))
+    periodo = f"/periodos/{last.id}" if last else base
+    return [
+        Paso("Creá tu empresa de prueba", "Con el nombre y el CUIT alcanza.", f"{base}/editar", "Ver datos", True),
+        Paso("Cargá los conceptos base",
+             "Un botón carga básico, vacaciones, ausencias, horas extra, jubilación 11%, PAMI 3% y obra social 3%.",
+             f"{base}?tab=conceptos", "Ir a Conceptos", "BAS" in codes,
+             "No pisa nada que ya hayas cargado. También podés importar tu propia tabla de conceptos."),
+        Paso("Completá lo de tu convenio",
+             "Antigüedad, presentismo y cuota sindical vienen sin porcentaje y desactivados. Editalos, poné el % "
+             "de tu convenio y activalos. En cada uno elegís a quién se aplica y sobre qué base se calcula.",
+             f"{base}?tab=conceptos", "Editar conceptos", bool(convenio_activos) and not sin_pct,
+             ("Falta el porcentaje en: " + ", ".join(sin_pct)) if sin_pct else
+             "Ejemplo: presentismo con base BAS ANT; cuota sindical con base REM NOREM."),
+        Paso("Cargá la escala del convenio",
+             "El básico de la categoría del empleado en convenio, con su vigencia (mm/aaaa).",
+             f"{base}?tab=escalas", "Ir a Escalas", escala_ok,
+             "El empleado fuera de convenio no necesita escala: usa su sueldo pactado."),
+        Paso("Cargá los dos empleados",
+             "Uno con su convenio (por ejemplo CCT 130/75) y categoría, y otro fuera de convenio con su sueldo "
+             "pactado. Poné la fecha de ingreso de los dos para la antigüedad.",
+             f"{base}?tab=empleados", "Ir a Nómina", bool(en_conv) and any(e.basic_salary for e in fuera),
+             f"Hoy: {len(en_conv)} en convenio y {len(fuera)} fuera de convenio."),
+        Paso("Abrí el mes y subí las novedades",
+             "Desde la empresa, elegí el mes y tocá Abrir mes. Subí la planilla de novedades o marcá que no hay.",
+             periodo, "Ir al mes" if last else "Ir a la empresa", st("novedades") in done,
+             "La plantilla de novedades se descarga desde el mismo paso."),
+        Paso("Revisá la preliquidación",
+             "La app calcula cada concepto por empleado y te muestra de dónde sale cada importe. "
+             "Descargá el Excel si querés revisarlo con tus fórmulas.",
+             f"{periodo}#preliquidacion" if last else base, "Ver preliquidación", st("preliquidacion") in done),
+        Paso("Compará contra E-sueldos",
+             "Liquidá en E-sueldos como siempre, exportá el resultado y subilo. La app compara empleado por "
+             "empleado y concepto por concepto, al centavo, y te marca dónde no da.",
+             periodo, "Ir al mes" if last else "Ir a la empresa", st("comparacion") in done,
+             "Para que crucen, cargá en cada concepto su código de E-sueldos (\"Código en el sistema\")."),
+        Paso("Si algo es excepcional, cargá un ajuste",
+             "Un derecho adquirido, una antigüedad pactada por encima del convenio, un importe que este mes va a "
+             "mano: se carga en Ajustes, con motivo, y queda registrado.",
+             f"{base}?tab=ajustes", "Ir a Ajustes", None),
+        Paso("Dá tu okay",
+             "Cuando todo da, aprobás la liquidación. Nada avanza sin tu okay, y queda registrado a tu nombre.",
+             periodo, "Ir al mes" if last else "Ir a la empresa", st("aprobacion_liquidacion") in done),
+    ]

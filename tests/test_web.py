@@ -24,7 +24,7 @@ def test_login_obligatorio_y_paginas(session, client):
     assert "incorrectos" in r.text
     r = tc.post("/login", data={"username": "flor", "password": "una-clave-larga"})
     assert r.status_code == 200 and "Elegir mes" in r.text
-    for tab in ("datos", "periodos", "empleados", "conceptos", "escalas", "accesos", "documentos"):
+    for tab in ("datos", "periodos", "empleados", "conceptos", "escalas", "accesos", "ajustes", "documentos"):
         r = tc.get(f"/clientes/{client.id}?tab={tab}")
         assert r.status_code == 200, tab
     assert tc.get("/clientes").status_code == 200
@@ -105,3 +105,39 @@ def test_textos_de_interfaz():
         "archivo: a.xlsx · pasos: novedades, validacion"
     assert ui.detail_text(None) == ""
     assert ui.ACTION_LABELS["etapa_aprobada"] == "Dio el okay"
+
+
+def test_usuarios_y_primer_ingreso(session, client):
+    tc = make_app(session)
+    s = db.new_session()
+    s.query(User).filter_by(username="flor").one().is_admin = True
+    s.commit()
+    tc.post("/login", data={"username": "flor", "password": "una-clave-larga"})
+    r = tc.post("/usuarios", data={"username": "Mariela", "full_name": "Mariela"})
+    assert r.status_code == 200 and "Contraseña temporal de mariela" in r.text
+    import re
+    temporal = re.search(r'user-select:all">([^<]+)<', r.text).group(1)
+    tc2 = TestClient(tc.app)
+    r = tc2.post("/login", data={"username": "mariela", "password": temporal})
+    assert "primer ingreso" in r.text
+    assert tc2.get("/", follow_redirects=False).headers["location"] == "/cuenta/contrasena"
+    tc2.post("/cuenta/contrasena", data={"actual": temporal, "nueva": "otra-clave-larga", "repetir": "otra-clave-larga"})
+    assert tc2.get("/", follow_redirects=False).status_code == 200
+    assert tc2.get("/usuarios").status_code == 403          # no es administradora
+    r = tc2.get("/primeros-pasos")
+    assert r.status_code == 200 and "Primeros pasos" in r.text
+
+
+def test_ajuste_por_web_vuelve_a_preliquidacion(session, client):
+    tc = make_app(session)
+    tc.post("/login", data={"username": "flor", "password": "una-clave-larga"})
+    s = db.new_session()
+    bas = next(c for c in client.concepts if c.code == "BAS")
+    emp = client.employees[0]
+    r = tc.post(f"/clientes/{client.id}/ajustes", data={"concept_id": bas.id, "kind": "importe",
+                "employee_id": emp.id, "value": "1500000,00", "desde": f"{MONTH}/{YEAR}", "hasta": f"{MONTH}/{YEAR}",
+                "reason": "Derecho adquirido"})
+    assert r.status_code == 200 and "Ajuste guardado" in r.text
+    r = tc.post(f"/clientes/{client.id}/ajustes", data={"concept_id": bas.id, "kind": "porcentaje",
+                "value": "5", "desde": f"{MONTH}/{YEAR}", "reason": "no corresponde"})
+    assert "no se calcula con porcentaje" in r.text

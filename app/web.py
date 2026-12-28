@@ -15,11 +15,13 @@ from sqlalchemy.orm import Session
 from . import audit, guia, importers, storage, ui, workflow
 from .db import get_db
 from .models import (
+    AJUSTE_TIPOS,
     APLICA_A,
     CALC_MODOS,
     CONCEPTO_CLASES,
     DOC_TIPOS,
     NOVEDAD_TIPOS,
+    Adjustment,
     Alert,
     Approval,
     AuditLog,
@@ -43,7 +45,7 @@ templates.env.globals.update(STATUS_LABELS=workflow.STATUS_LABELS, STAGES=workfl
                              STAGE_BY_KEY=workflow.STAGE_BY_KEY,
                              STAGE_ORDER={s.key: i for i, s in enumerate(workflow.STAGES)}, DOC_TIPOS=DOC_TIPOS,
                              PERIOD_STATUS_LABELS=workflow.PERIOD_STATUS_LABELS, NOVEDAD_TIPOS=NOVEDAD_TIPOS,
-                             CALC_MODOS=CALC_MODOS, APLICA_A=APLICA_A, CONCEPTO_CLASES=CONCEPTO_CLASES, PARTES=guia.PARTES,
+                             CALC_MODOS=CALC_MODOS, APLICA_A=APLICA_A, AJUSTE_TIPOS=AJUSTE_TIPOS, CONCEPTO_CLASES=CONCEPTO_CLASES, PARTES=guia.PARTES,
                              PARTE_DE=guia.PARTE_DE, GUIAS=guia.GUIAS, PARA_TODO_EL_ESTUDIO=guia.PARA_TODO_EL_ESTUDIO)
 MAX_UPLOAD = 25 * 1024 * 1024
 MESES = ["", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre",
@@ -72,10 +74,31 @@ class LoginRequired(Exception):
     pass
 
 
+class PasswordChangeRequired(Exception):
+    pass
+
+
 def current_user(request: Request) -> str:
     user = request.session.get("user")
     if not user:
         raise LoginRequired()
+    if request.session.get("must_change") and request.url.path not in ("/cuenta/contrasena", "/logout"):
+        raise PasswordChangeRequired()
+    return user
+
+
+def _is_admin(username: str | None) -> bool:
+    if not username:
+        return False
+    from .db import new_session
+    with new_session() as s:
+        return bool(s.scalar(select(User.is_admin).where(User.username == username, User.active.is_(True))))
+
+
+def admin_user(request: Request, user: str = Depends(current_user)) -> str:
+    if not _is_admin(user):
+        from fastapi import HTTPException
+        raise HTTPException(403, "Solo un administrador puede gestionar usuarios")
     return user
 
 
@@ -85,6 +108,7 @@ def flash(request: Request, message: str, kind: str = "ok"):
 
 def render(request: Request, name: str, **ctx):
     ctx["user"] = request.session.get("user")
+    ctx["is_admin"] = _is_admin(ctx["user"])
     ctx["flashes"] = request.session.pop("flash", [])
     if ctx["user"] and "nav_alerts" not in ctx:
         ctx["nav_alerts"] = _open_error_alerts()
@@ -155,6 +179,10 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     request.session["user"] = user.username
     audit.log(db, user.username, "login")
     db.commit()
+    if user.must_change_password:
+        request.session["must_change"] = True
+        flash(request, "Es tu primer ingreso: elegí una contraseña propia para seguir.", "warn")
+        return back("/cuenta/contrasena")
     return back("/")
 
 
@@ -802,8 +830,163 @@ def password_change(request: Request, actual: str = Form(...), nueva: str = Form
         flash(request, "La nueva contraseña debe ser distinta de la actual", "error")
     else:
         account.password_hash = hash_password(nueva)
+        account.must_change_password = False
+        request.session.pop("must_change", None)
         audit.log(db, user, "contrasena_cambiada", entity="usuario", entity_id=account.id)
         db.commit()
         flash(request, "Contraseña actualizada")
         return back("/")
     return back("/cuenta/contrasena")
+
+
+# ------------------------------------------------------------------ usuarios
+
+@router.get("/usuarios", response_class=HTMLResponse)
+def users_list(request: Request, user: str = Depends(admin_user), db: Session = Depends(get_db)):
+    users = list(db.scalars(select(User).order_by(User.username)))
+    created = request.session.pop("nuevo_usuario", None)
+    return render(request, "users.html", users=users, created=created)
+
+
+@router.post("/usuarios")
+def users_create(request: Request, username: str = Form(...), full_name: str = Form(""),
+                 user: str = Depends(admin_user), db: Session = Depends(get_db)):
+    import re
+    import secrets
+
+    from .security import hash_password
+    name = username.strip().lower()
+    if not re.fullmatch(r"[a-z0-9._-]{3,40}", name):
+        flash(request, "El usuario tiene que tener entre 3 y 40 letras, números, punto o guion, sin espacios", "error")
+        return back("/usuarios")
+    if db.scalar(select(User).where(User.username == name)):
+        flash(request, f"Ya existe el usuario {name}", "error")
+        return back("/usuarios")
+    temporary = secrets.token_urlsafe(9)
+    account = User(username=name, full_name=full_name.strip(), password_hash=hash_password(temporary),
+                   must_change_password=True)
+    db.add(account)
+    db.flush()
+    audit.log(db, user, "usuario_creado", entity="usuario", entity_id=account.id, usuario=name)
+    db.commit()
+    request.session["nuevo_usuario"] = {"username": name, "password": temporary}
+    return back("/usuarios")
+
+
+@router.post("/usuarios/{user_id}/clave")
+def users_reset(request: Request, user_id: int, user: str = Depends(admin_user), db: Session = Depends(get_db)):
+    import secrets
+
+    from .security import hash_password
+    account = db.get(User, user_id)
+    if account is None:
+        raise _not_found()
+    temporary = secrets.token_urlsafe(9)
+    account.password_hash = hash_password(temporary)
+    account.must_change_password = True
+    audit.log(db, user, "usuario_clave_reiniciada", entity="usuario", entity_id=account.id, usuario=account.username)
+    db.commit()
+    request.session["nuevo_usuario"] = {"username": account.username, "password": temporary}
+    return back("/usuarios")
+
+
+@router.post("/usuarios/{user_id}/activo")
+def users_toggle(request: Request, user_id: int, user: str = Depends(admin_user), db: Session = Depends(get_db)):
+    account = db.get(User, user_id)
+    if account is None:
+        raise _not_found()
+    if account.username == user:
+        flash(request, "No podés desactivar tu propio usuario", "error")
+        return back("/usuarios")
+    account.active = not account.active
+    audit.log(db, user, "usuario_activado" if account.active else "usuario_desactivado", entity="usuario",
+              entity_id=account.id, usuario=account.username)
+    db.commit()
+    return back("/usuarios")
+
+
+# ------------------------------------------------------------------ ajustes excepcionales
+
+@router.post("/clientes/{client_id}/ajustes")
+def adjustment_add(request: Request, client_id: int, concept_id: int = Form(...), kind: str = Form(...),
+                   employee_id: str = Form(""), value: str = Form(""), desde: str = Form(...), hasta: str = Form(""),
+                   reason: str = Form(...), user: str = Depends(current_user), db: Session = Depends(get_db)):
+    client = get_client(db, client_id)
+    url = f"/clientes/{client_id}?tab=ajustes"
+    try:
+        concept = db.get(Concept, concept_id)
+        if concept is None or concept.client_id != client.id:
+            raise ValueError("Elegí un concepto de esta empresa")
+        emp = None
+        if employee_id:
+            emp = db.get(Employee, int(employee_id))
+            if emp is None or emp.client_id != client.id:
+                raise ValueError("Elegí un empleado de esta empresa")
+        if kind not in AJUSTE_TIPOS:
+            raise ValueError("Tipo de ajuste inválido")
+        amount = dec(value)
+        if kind in ("importe", "porcentaje") and (amount is None or amount < 0):
+            raise ValueError("Falta el valor del ajuste (un número positivo)")
+        if kind == "porcentaje" and concept.calc_mode not in ("porcentaje_remunerativo", "antiguedad"):
+            raise ValueError(f"{concept.code} no se calcula con porcentaje: usá un importe fijo")
+        if kind == "no_aplicar":
+            amount = None
+        fy, fm = importers.parse_vigencia(desde)
+        ty = tm = None
+        if hasta.strip():
+            ty, tm = importers.parse_vigencia(hasta)
+            if (ty, tm) < (fy, fm):
+                raise ValueError("'Hasta' no puede ser anterior a 'Desde'")
+        if len(reason.strip()) < 5:
+            raise ValueError("Escribí el motivo del ajuste")
+    except ValueError as exc:
+        flash(request, str(exc), "error")
+        return back(url)
+    adj = Adjustment(client_id=client.id, employee_id=emp.id if emp else None, concept_id=concept.id, kind=kind,
+                     value=amount, from_year=fy, from_month=fm, to_year=ty, to_month=tm, reason=reason.strip(),
+                     created_by=user)
+    db.add(adj)
+    db.flush()
+    audit.log(db, user, "ajuste_creado", entity="ajuste", entity_id=adj.id, client_id=client.id,
+              empleado=emp.legajo if emp else "todos", concepto=concept.code, tipo=kind,
+              valor=str(amount) if amount is not None else "", meses=adj.range_label, motivo=adj.reason)
+    reopened = _reopen_periods(db, client, adj, user, f"{concept.code} · {adj.reason}")
+    db.commit()
+    flash(request, "Ajuste guardado" + (f". Se volvió a la preliquidación en: {', '.join(reopened)}" if reopened else ""))
+    return back(url)
+
+
+@router.post("/clientes/{client_id}/ajustes/{adj_id}/anular")
+def adjustment_cancel(request: Request, client_id: int, adj_id: int, user: str = Depends(current_user),
+                      db: Session = Depends(get_db)):
+    client = get_client(db, client_id)
+    adj = db.get(Adjustment, adj_id)
+    if adj is None or adj.client_id != client.id or not adj.active:
+        raise _not_found()
+    adj.active = False
+    audit.log(db, user, "ajuste_anulado", entity="ajuste", entity_id=adj.id, client_id=client.id,
+              concepto=adj.concept.code, motivo=adj.reason)
+    reopened = _reopen_periods(db, client, adj, user, f"se anuló el ajuste de {adj.concept.code}")
+    db.commit()
+    flash(request, "Ajuste anulado" + (f". Se volvió a la preliquidación en: {', '.join(reopened)}" if reopened else ""))
+    return back(f"/clientes/{client_id}?tab=ajustes")
+
+
+def _reopen_periods(db: Session, client: Client, adj: Adjustment, user: str, reason: str) -> list[str]:
+    out = []
+    for period in client.periods:
+        if adj.covers(period.year, period.month) and workflow.reopen_for_adjustment(db, period, user, reason):
+            out.append(period.label)
+    return out
+
+
+# ------------------------------------------------------------------ primeros pasos
+
+@router.get("/primeros-pasos", response_class=HTMLResponse)
+def tutorial(request: Request, cliente: int | None = None, user: str = Depends(current_user),
+             db: Session = Depends(get_db)):
+    clients = list(db.scalars(select(Client).where(Client.active.is_(True)).order_by(Client.id.desc())))
+    own = [c for c in clients if "(ficticia)" not in c.name]
+    client = next((c for c in clients if c.id == cliente), None) if cliente else (own[0] if own else None)
+    return render(request, "tutorial.html", clients=clients, client=client,
+                  steps=guia.tutorial_steps(client) if client else guia.tutorial_steps(None))

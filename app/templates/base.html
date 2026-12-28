@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>{% block title %}Liquidador{% endblock %} · Liquidador Sodium</title>
-  <link rel="stylesheet" href="/static/style.css?v=3">
+  <link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 {% set path = request.url.path %}
 {% macro navlink(href, label, icon, active, extra="") -%}
@@ -24,6 +24,8 @@
       {{ navlink('/clientes', 'Clientes', 'building', path.startswith('/clientes') or path.startswith('/periodos')) }}
       {{ navlink('/circuito', 'Circuito mensual', 'flow', path.startswith('/circuito')) }}
       {{ navlink('/auditoria', 'Registro', 'log', path.startswith('/auditoria')) }}
+      {{ navlink('/primeros-pasos', 'Primeros pasos', 'check', path.startswith('/primeros-pasos')) }}
+      {% if is_admin %}{{ navlink('/usuarios', 'Usuarios', 'building', path.startswith('/usuarios')) }}{% endif %}
       <div class="nav-section">Próximamente</div>
       {{ navlink('/demo/bandeja', 'Bandeja de mails', 'inbox', path.startswith('/demo/bandeja'), '<span class="tag-demo">Demo</span>'|safe) }}
       {{ navlink('/demo/asistente', 'Jarvis', 'spark', path.startswith('/demo/asistente'), '<span class="tag-demo">Demo</span>'|safe) }}

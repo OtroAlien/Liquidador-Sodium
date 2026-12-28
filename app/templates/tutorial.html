@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Primeros pasos{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>Primeros pasos</h1>
+    <p class="sub">Para probar la app con una empresa tuya: uno en convenio y otro fuera de convenio. Cada paso se marca solo cuando está hecho.</p>
+  </div>
+  {% if clients %}
+  <form method="get" class="page-actions">
+    <label for="tut-cli" class="sr-only">Empresa</label>
+    <select id="tut-cli" name="cliente" onchange="this.form.submit()">
+      {% if not client %}<option value="">Elegí una empresa</option>{% endif %}
+      {% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if client and c.id == client.id }}>{{ c.name }}</option>{% endfor %}
+    </select>
+  </form>
+  {% endif %}
+</div>
+
+{% set hechos = steps|selectattr('hecho')|list|length %}
+{% set total = steps|rejectattr('hecho', 'none')|list|length %}
+<section class="panel">
+  <div class="row"><strong>{{ hechos }} de {{ total }} pasos</strong>{% if client %}<span class="muted">· {{ client.name }}</span>{% endif %}</div>
+  <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ hechos }}" style="margin-top:10px"><span style="width:{{ (100 * hechos / total)|round|int if total else 0 }}%"></span></div>
+</section>
+
+<ol class="tutorial">
+{% set ns = namespace(next_marked=false) %}
+{% for p in steps %}
+  {% set es_siguiente = (p.hecho == false) and not ns.next_marked %}
+  {% if es_siguiente %}{% set ns.next_marked = true %}{% endif %}
+  <li class="panel tut-step {{ 'done' if p.hecho }} {{ 'next' if es_siguiente }} {{ 'optional' if p.hecho is none }}" {{ 'aria-current="step"' if es_siguiente }}>
+    <span class="tut-num" aria-hidden="true">{% if p.hecho %}{{ ui.icon('check') }}{% else %}{{ loop.index }}{% endif %}</span>
+    <div class="tut-body">
+      <h2>{{ p.titulo }}{% if p.hecho %} <span class="badge b-ok">Hecho</span>{% elif p.hecho is none %} <span class="badge b-neutral">Si hace falta</span>{% elif es_siguiente %} <span class="badge b-info">Siguiente</span>{% endif %}</h2>
+      <p>{{ p.que_hacer }}</p>
+      {% if p.tip %}<p class="small muted">{{ p.tip }}</p>{% endif %}
+    </div>
+    <a class="btn {{ 'primary' if es_siguiente }}" href="{{ p.donde }}">{{ p.boton }}</a>
+  </li>
+{% endfor %}
+</ol>
+
+<section class="panel">
+  <h2>Bueno saber</h2>
+  <ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
+    <li>Nada se aprueba solo: el mes se frena en cada okay y queda registrado quién lo dio.</li>
+    <li>Cada archivo que subís se guarda con su versión; si subís otro, el mes vuelve al paso que corresponde.</li>
+    <li>Todo lo que hacés queda en <a href="/auditoria">Registro</a>.</li>
+    <li>Las pantallas marcadas <span class="tag-demo">Demo</span> en el menú muestran lo que viene; todavía no están conectadas.</li>
+  </ul>
+</section>
+{% endblock %}

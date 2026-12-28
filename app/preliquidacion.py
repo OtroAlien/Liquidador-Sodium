@@ -78,6 +78,7 @@ class Result:
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     scales_used: dict[str, str] = field(default_factory=dict)
+    adjustments: list[str] = field(default_factory=list)  # ajustes manuales aplicados, para el registro
 
 
 def resolve_scales(scales: list[SalaryScale], year: int, month: int) -> dict[str, SalaryScale]:
@@ -119,8 +120,11 @@ def base_codes(concept: Concept) -> list[str]:
 
 
 def _amount(concept: Concept, basic: Decimal | None, qty: Decimal | None, informed: Decimal | None,
-            base: Decimal | None, years: int | None) -> tuple[Decimal | None, Decimal | None, str | None]:
-    """Devuelve (valor_unitario, importe, error). `base` es la base ya resuelta para porcentajes."""
+            base: Decimal | None, years: int | None,
+            pct: Decimal | None = None) -> tuple[Decimal | None, Decimal | None, str | None]:
+    """Devuelve (valor_unitario, importe, error). `base` es la base ya resuelta para porcentajes;
+    `pct` reemplaza el porcentaje del concepto (ajuste manual)."""
+    percentage = pct if pct is not None else concept.percentage
     factor = concept.factor if concept.factor is not None else Decimal(1)
     mode = concept.calc_mode
     if mode == "informativo":
@@ -147,15 +151,15 @@ def _amount(concept: Concept, basic: Decimal | None, qty: Decimal | None, inform
             return None, None, "falta el importe informado"
         return None, money(informed * factor), None
     if mode == "porcentaje_remunerativo":
-        if concept.percentage is None:
+        if percentage is None:
             return None, None, f"el concepto {concept.code} no tiene porcentaje configurado"
-        return concept.percentage, money(base * concept.percentage / 100 * factor), None
+        return percentage, money(base * percentage / 100 * factor), None
     if mode == "antiguedad":
-        if concept.percentage is None:
+        if percentage is None:
             return None, None, f"el concepto {concept.code} no tiene porcentaje por año configurado"
         if years is None:
             return None, None, "falta la fecha de ingreso para calcular la antigüedad"
-        return concept.percentage, money(base * concept.percentage / 100 * years * factor), None
+        return percentage, money(base * percentage / 100 * years * factor), None
     return None, None, f"forma de cálculo desconocida: {mode}"
 
 
@@ -172,6 +176,14 @@ def compute(client: Client, year: int, month: int, novelties: list[NoveltyLine])
     for nl in novelties:
         if nl.employee_id and nl.concept_id and nl.status != "error":
             by_emp[nl.employee_id].append(nl)
+
+    adjustments = [a for a in getattr(client, "adjustments", []) if a.active and a.covers(year, month)]
+
+    def adjustment_for(emp: Employee, concept: Concept):
+        mine = [a for a in adjustments if a.concept_id == concept.id and a.employee_id == emp.id]
+        general = [a for a in adjustments if a.concept_id == concept.id and a.employee_id is None]
+        found = (mine or general)
+        return found[-1] if found else None  # el más reciente manda
 
     employees: list[Employee] = [e for e in client.employees if e.active or e.id in by_emp]
     for emp in employees:
@@ -216,21 +228,49 @@ def compute(client: Client, year: int, month: int, novelties: list[NoveltyLine])
                     total += done[code]
             return total, None
 
+        used_adjustments: set[int] = set()
+
+        def note(adj, text):
+            res.adjustments.append(f"Legajo {emp.legajo}, {adj.concept.code}: {text}. Motivo: {adj.reason} "
+                                   f"(cargado por {adj.created_by})")
+
         def add(concept: Concept, qty, informed, source):
             pending.discard(concept.code)
+            adj = adjustment_for(emp, concept)
+            pct_override = None
+            if adj is not None:
+                if adj.id in used_adjustments:
+                    return  # un importe fijo reemplaza al concepto completo del mes
+                used_adjustments.add(adj.id)
+                if adj.kind == "no_aplicar":
+                    note(adj, "no se liquida")
+                    return
+                if adj.kind == "importe":
+                    sign = Decimal(-1) if (concept.factor or Decimal(1)) < 0 else Decimal(1)
+                    amount = money(abs(adj.value) * sign)
+                    note(adj, f"importe fijo {amount} en lugar del calculado")
+                    record(concept, None, None, amount, f"ajuste manual: {adj.reason}")
+                    return
+                if adj.kind == "porcentaje":
+                    pct_override = adj.value
+                    note(adj, f"porcentaje {adj.value} en lugar de {concept.percentage}")
+                    source = f"{source} · ajuste manual"
             base, err = (None, None)
             if concept.calc_mode in LATE_MODES:
                 base, err = resolve_base(concept)
             if not err:
                 if concept.calc_mode == "antiguedad" and years is not None:
                     qty = Decimal(years)
-                unit, amount, err = _amount(concept, basic, qty, informed, base, years)
+                unit, amount, err = _amount(concept, basic, qty, informed, base, years, pct_override)
             if err:
                 res.errors.append(f"Legajo {emp.legajo}, concepto {concept.code}: {err}")
                 return
             if concept.calc_mode == "informativo":
                 res.warnings.append(f"Legajo {emp.legajo}: el concepto {concept.code} es informativo "
                                     "(sin importe en la preliquidación)")
+            record(concept, qty, unit, amount, source)
+
+        def record(concept, qty, unit, amount, source):
             line = Line(emp.legajo, emp.full_name, emp.category, concept.code, concept.payroll_code,
                         concept.description, concept.concept_class, qty, unit, amount, source, concept.calc_mode)
             res.lines.append(line)
@@ -246,7 +286,19 @@ def compute(client: Client, year: int, month: int, novelties: list[NoveltyLine])
             add(c, None, None, "automático")
         for nl in sorted(by_emp.get(emp.id, []), key=lambda n: (n.concept.order_index, n.row_number)):
             add(nl.concept, nl.quantity, nl.amount, f"novedad fila {nl.row_number}")
-        for c in auto_last:
+        # importes fijos de conceptos que este mes no se calculaban (por ejemplo, un pago excepcional)
+        handled = {c.code for c in mine} | {nl.concept.code for nl in by_emp.get(emp.id, [])}
+        extra = sorted({adjustment_for(emp, a.concept).id: adjustment_for(emp, a.concept)
+                        for a in adjustments if a.kind == "importe" and a.concept.active
+                        and a.concept.code not in handled
+                        and (a.employee_id == emp.id or (a.employee_id is None and a.concept.applies(emp)))
+                        }.values(), key=lambda a: a.concept.order_index)
+        for a in extra:
+            if a.concept.calc_mode not in LATE_MODES:
+                add(a.concept, None, None, "ajuste manual")
+        late = sorted(auto_last + [a.concept for a in extra if a.concept.calc_mode in LATE_MODES],
+                      key=lambda c: c.order_index)
+        for c in late:
             add(c, None, None, "automático")
         res.summaries.append(summary)
     return res
@@ -334,6 +386,7 @@ def build_workbook(client: Client, year: int, month: int, res: Result, meta: dic
             ("Redondeo", "Cada línea a 2 decimales, mitad hacia arriba")]
     rows += [(k, str(v)) for k, v in meta.items()]
     rows += [(f"Escala '{cat}'", f"vigente desde {lbl}") for cat, lbl in sorted(res.scales_used.items())]
+    rows += [("Ajuste manual", txt) for txt in res.adjustments]
     for i, (k, v) in enumerate(rows, start=1):
         ws3.cell(row=i, column=1, value=k).font = Font(bold=True)
         ws3.cell(row=i, column=2, value=v)

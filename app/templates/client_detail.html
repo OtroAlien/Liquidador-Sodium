@@ -34,7 +34,7 @@
 </div>
 
 <nav class="tabs" aria-label="Secciones del cliente">
-  {% for k, lbl, n in [('datos','Datos', None),('periodos','Liquidaciones', periods|length),('empleados','Nómina', activos),('conceptos','Conceptos', client.concepts|selectattr('active')|list|length),('escalas','Escalas', scales|length),('accesos','Accesos y sindicatos', client.accesses|length + client.unions|length),('documentos','Planilla de trabajo', None)] %}
+  {% for k, lbl, n in [('datos','Datos', None),('periodos','Liquidaciones', periods|length),('empleados','Nómina', activos),('conceptos','Conceptos', client.concepts|selectattr('active')|list|length),('escalas','Escalas', scales|length),('accesos','Accesos y sindicatos', client.accesses|length + client.unions|length),('ajustes','Ajustes', client.adjustments|selectattr('active')|list|length),('documentos','Planilla de trabajo', None)] %}
   <a href="?tab={{ k }}" class="{{ 'active' if tab == k }}" {{ 'aria-current="page"' if tab == k }}>{{ lbl }}{% if n is not none %}<span class="count">{{ n }}</span>{% endif %}</a>
   {% endfor %}
 </nav>
@@ -274,6 +274,49 @@
     </div>
   </section>
 </div>
+
+{% elif tab == 'ajustes' %}
+<section class="panel">
+  <h2>Ajustes para casos excepcionales</h2>
+  <p class="small muted" style="max-width:760px">Para lo que se sale de la regla: un empleado con un derecho adquirido por encima del convenio, una empresa que paga distinto, un importe que este mes va a mano o un concepto que no corresponde. El ajuste cambia solo la preliquidación de los meses que elijas, queda con motivo y a tu nombre, y se lista en la preliquidación y en el Excel. Si el mes ya estaba calculado, vuelve a ese paso y hay que dar los okays de nuevo. Los meses cerrados no se tocan.</p>
+</section>
+<section class="panel flush" data-table id="tabla-ajustes">
+  <div class="panel-head"><h2>Ajustes cargados</h2></div>
+  {{ ui.toolbar('Buscar por empleado, concepto o motivo', [('estado', 'Estado', [('activo', 'Vigentes'), ('inactivo', 'Anulados')])]) }}
+  <div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th>Empleado</th><th>Concepto</th><th>Ajuste</th><th>Meses</th><th>Motivo</th><th>Cargado</th><th class="actions"></th></tr></thead>
+    <tbody>
+    {% for a in client.adjustments|reverse %}
+    <tr class="{{ '' if a.active else 'inactive' }}" data-estado="{{ 'activo' if a.active else 'inactivo' }}">
+      <td class="primary-cell"><strong>{{ (a.employee.legajo ~ ' · ' ~ a.employee.full_name) if a.employee else 'Todos los empleados' }}</strong>{% if not a.active %} <span class="badge b-neutral">Anulado</span>{% endif %}</td>
+      <td data-label="Concepto"><span class="mono">{{ a.concept.code }}</span> {{ a.concept.description }}</td>
+      <td data-label="Ajuste">{% if a.kind == 'importe' %}Importe fijo {{ a.value|money }}{% elif a.kind == 'porcentaje' %}{{ a.value|replace('.', ',') }} % en lugar de {{ (a.concept.percentage|replace('.', ',') ~ ' %') if a.concept.percentage is not none else 'sin %' }}{% else %}No se liquida{% endif %}</td>
+      <td data-label="Meses" class="nowrap">{{ a.range_label }}</td>
+      <td data-label="Motivo" style="max-width:280px">{{ a.reason }}</td>
+      <td data-label="Cargado" class="small nowrap">{{ a.created_at|fechahora }}<div class="muted">{{ a.created_by }}</div></td>
+      <td class="actions">{% if a.active %}<form method="post" action="/clientes/{{ client.id }}/ajustes/{{ a.id }}/anular" class="inline" data-confirm="El ajuste deja de aplicarse. Si algún mes abierto ya estaba calculado, vuelve a la preliquidación. Queda en el historial." data-confirm-title="Anular ajuste" data-confirm-ok="Anular" data-confirm-danger><button class="link subtle">Anular</button></form>{% endif %}</td>
+    </tr>
+    {% else %}{{ ui.empty('No hay ajustes', 'Todo se liquida según la configuración de la empresa.', 7) }}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+<section class="panel">
+  <h2>Nuevo ajuste</h2>
+  <form method="post" action="/clientes/{{ client.id }}/ajustes" data-guard>
+    <div class="form-grid">
+      <div class="field"><label for="aj-emp">Empleado</label><select id="aj-emp" name="employee_id"><option value="">Todos los empleados de la empresa</option>{% for e in client.employees if e.active %}<option value="{{ e.id }}" {{ 'selected' if request.query_params.get('empleado') == e.id|string }}>{{ e.legajo }} · {{ e.full_name }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="aj-con" class="req">Concepto</label><select id="aj-con" name="concept_id" required><option value="">Elegí un concepto</option>{% for c in client.concepts if c.active %}<option value="{{ c.id }}">{{ c.code }} · {{ c.description }}{{ (' (' ~ c.percentage|replace('.', ',') ~ ' %)') if c.percentage is not none }}</option>{% endfor %}</select></div>
+      <div class="field span-2"><label for="aj-tipo" class="req">Qué cambia</label><select id="aj-tipo" name="kind" required>{% for k, v in AJUSTE_TIPOS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="aj-val">Valor</label><input id="aj-val" name="value" inputmode="decimal" data-money placeholder="150000,00 o 1,5" aria-describedby="aj-val-h"><span class="help" id="aj-val-h">Importe sin signo (el signo lo pone el concepto) o porcentaje. Vacío si no se liquida.</span></div>
+      <div class="field"><label for="aj-desde" class="req">Desde (mm/aaaa)</label><input id="aj-desde" name="desde" required pattern="\d{1,2}/\d{4}" value="{{ request.query_params.get('mes') or '%02d/%d'|format(today.month, today.year) }}"></div>
+      <div class="field"><label for="aj-hasta">Hasta (mm/aaaa)</label><input id="aj-hasta" name="hasta" pattern="\d{1,2}/\d{4}" value="{{ request.query_params.get('mes') or '' }}" aria-describedby="aj-hasta-h"><span class="help" id="aj-hasta-h">Igual a "Desde" para un solo mes. Vacío: de ahí en adelante.</span></div>
+      <div class="field span-2"><label for="aj-mot" class="req">Motivo</label><input id="aj-mot" name="reason" required minlength="5" placeholder="Ej.: derecho adquirido, antigüedad pactada por encima del convenio"></div>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="primary">Guardar ajuste</button></div>
+  </form>
+</section>
 
 {% elif tab == 'documentos' %}
 <section class="panel flush">

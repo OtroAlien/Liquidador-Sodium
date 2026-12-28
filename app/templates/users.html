@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Usuarios{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<div class="page-head"><div class="titles"><h1>Usuarios</h1><p class="sub">Cada persona entra con su usuario y lo que hace queda registrado a su nombre.</p></div></div>
+
+{% if created %}
+<section class="callout" role="status">
+  <strong>Contraseña temporal de {{ created.username }}:</strong>
+  <span class="mono" style="font-size:var(--fs-lg);user-select:all">{{ created.password }}</span>
+  <p class="small" style="margin:6px 0 0">Pasásela por un canal privado. Se muestra una sola vez: al entrar por primera vez le pide elegir una propia.</p>
+</section>
+{% endif %}
+
+<section class="panel flush">
+  <div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th>Usuario</th><th>Nombre</th><th>Estado</th><th class="actions"></th></tr></thead>
+    <tbody>
+    {% for u in users %}
+    <tr class="{{ '' if u.active else 'inactive' }}">
+      <td class="primary-cell"><strong>{{ u.username }}</strong>{% if u.is_admin %} <span class="chip">Administra usuarios</span>{% endif %}</td>
+      <td data-label="Nombre">{{ u.full_name or '—' }}</td>
+      <td data-label="Estado">{% if not u.active %}<span class="badge b-neutral">Desactivado</span>{% elif u.must_change_password %}<span class="badge b-advertencia">Falta su primer ingreso</span>{% else %}<span class="badge b-ok">Activo</span>{% endif %}</td>
+      <td class="actions"><div class="row">
+        {% if u.username != user %}
+        <form method="post" action="/usuarios/{{ u.id }}/clave" class="inline" data-confirm="Se genera una contraseña temporal nueva para {{ u.username }} y la actual deja de funcionar." data-confirm-title="Nueva contraseña temporal" data-confirm-ok="Generar"><button class="link">Nueva contraseña</button></form>
+        <form method="post" action="/usuarios/{{ u.id }}/activo" class="inline" {% if u.active %}data-confirm="{{ u.username }} no va a poder entrar. Se puede reactivar." data-confirm-title="Desactivar usuario" data-confirm-ok="Desactivar" data-confirm-danger{% endif %}><button class="link subtle">{{ 'Desactivar' if u.active else 'Activar' }}</button></form>
+        {% endif %}</div></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Nuevo usuario</h2>
+  <form method="post" action="/usuarios">
+    <div class="form-grid">
+      <div class="field"><label for="nu-user" class="req">Usuario</label><input id="nu-user" name="username" required pattern="[A-Za-z0-9._\-]{3,40}" autocomplete="off" placeholder="mariela" aria-describedby="nu-user-h"><span class="help" id="nu-user-h">Sin espacios. Con esto entra.</span></div>
+      <div class="field"><label for="nu-name">Nombre</label><input id="nu-name" name="full_name" autocomplete="off" placeholder="Mariela"></div>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="primary">Crear usuario</button><span class="small muted">La app genera una contraseña temporal.</span></div>
+  </form>
+</section>
+{% endblock %}

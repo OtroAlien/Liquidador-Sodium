@@ -28,6 +28,12 @@
 </nav>
 {% endif %}
 
+<div class="callout">
+  <div style="flex:1;min-width:240px"><div class="t">¿Primera vez? Probá la app con una empresa tuya.</div>
+    <div class="small muted">Un recorrido paso a paso, desde cargar la empresa a comparar contra E-sueldos y dar el okay.</div></div>
+  <a class="btn primary" href="/primeros-pasos">Ver primeros pasos</a>
+</div>
+
 {% if counter['sin_periodo'] %}
 <div class="callout">
   <div style="flex:1;min-width:240px"><div class="t">{{ counter['sin_periodo'] }} empresa{{ '' if counter['sin_periodo'] == 1 else 's' }} todavía no tiene{{ '' if counter['sin_periodo'] == 1 else 'n' }} abierto {{ MESES[month] }}.</div>

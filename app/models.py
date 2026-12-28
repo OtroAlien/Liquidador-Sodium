@@ -36,6 +36,8 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(160), default="")
     password_hash: Mapped[str] = mapped_column(String(255))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)  # puede crear y desactivar usuarios
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 
@@ -64,6 +66,7 @@ class Client(Base):
     accesses: Mapped[list[ExternalAccess]] = relationship(back_populates="client")
     unions: Mapped[list[ClientUnion]] = relationship(back_populates="client")
     periods: Mapped[list[Period]] = relationship(back_populates="client")
+    adjustments: Mapped[list[Adjustment]] = relationship(back_populates="client", order_by="Adjustment.id")
 
 
 class ExternalAccess(Base):
@@ -216,6 +219,51 @@ class SalaryScale(Base):
     valid_month: Mapped[int] = mapped_column(Integer)
     source: Mapped[str] = mapped_column(String(200), default="")
     client: Mapped[Client] = relationship(back_populates="scales")
+
+
+AJUSTE_TIPOS = {
+    "importe": "Importe fijo (reemplaza el cálculo, o agrega el concepto si no estaba)",
+    "porcentaje": "Porcentaje distinto (para conceptos con %, como antigüedad o presentismo)",
+    "no_aplicar": "No liquidar este concepto",
+}
+
+
+class Adjustment(Base):
+    """Ajuste manual para casos excepcionales: cambia cómo se liquida un concepto para un empleado
+    (o para toda la empresa) en un mes o desde un mes en adelante. Siempre con motivo y registro."""
+
+    __tablename__ = "ajustes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clientes.id", ondelete="CASCADE"))
+    employee_id: Mapped[int | None] = mapped_column(ForeignKey("empleados.id"), nullable=True)  # None = todos
+    concept_id: Mapped[int] = mapped_column(ForeignKey("conceptos.id"))
+    kind: Mapped[str] = mapped_column(String(20))
+    value: Mapped[Decimal | None] = mapped_column(DecimalStr, nullable=True)
+    from_year: Mapped[int] = mapped_column(Integer)
+    from_month: Mapped[int] = mapped_column(Integer)
+    to_year: Mapped[int | None] = mapped_column(Integer, nullable=True)  # None = sin fin
+    to_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reason: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    client: Mapped[Client] = relationship(back_populates="adjustments")
+    employee: Mapped[Employee | None] = relationship()
+    concept: Mapped[Concept] = relationship()
+
+    def covers(self, year: int, month: int) -> bool:
+        if (year, month) < (self.from_year, self.from_month):
+            return False
+        return self.to_year is None or (year, month) <= (self.to_year, self.to_month)
+
+    @property
+    def range_label(self) -> str:
+        desde = f"{self.from_month:02d}/{self.from_year}"
+        if self.to_year is None:
+            return f"desde {desde} en adelante"
+        if (self.to_year, self.to_month) == (self.from_year, self.from_month):
+            return f"solo {desde}"
+        return f"{desde} a {self.to_month:02d}/{self.to_year}"
 
 
 class Period(Base):

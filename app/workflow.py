@@ -360,6 +360,8 @@ def _handle_preliquidacion(db: Session, period: Period, st: Stage, sdef: StageDe
     res = preliquidacion.compute(client, period.year, period.month, lines)
     for w in res.warnings:
         _alert(db, period, st.key, "advertencia", w)
+    for txt in res.adjustments:
+        _alert(db, period, st.key, "info", "Ajuste manual aplicado: " + txt)
     if res.errors:
         for e in res.errors:
             _alert(db, period, st.key, "error", e)
@@ -391,7 +393,7 @@ def _handle_preliquidacion(db: Session, period: Period, st: Stage, sdef: StageDe
         _alert(db, period, st.key, "info", "El cliente no tiene planilla de trabajo cargada; "
                                            "se generó solo la preliquidación independiente.")
     total = sum((s.neto for s in res.summaries), Decimal(0))
-    st.result = {"documentos": docs, "lineas": [ln.as_dict() for ln in res.lines],
+    st.result = {"documentos": docs, "lineas": [ln.as_dict() for ln in res.lines], "ajustes": res.adjustments,
                  "resumen": [s.as_dict() for s in res.summaries], "total_neto": str(total)}
     st.status = "completada"
     st.message = f"Preliquidación generada: {len(res.summaries)} empleados, {len(res.lines)} conceptos"
@@ -550,6 +552,21 @@ def request_correction(db: Session, period: Period, from_key: str, target_key: s
     reset_from(db, period, target_key, actor, f"Corrección solicitada: {comment}")
     target.message = f"Corrección solicitada por {actor}: {comment}"
     db.commit()
+
+
+def reopen_for_adjustment(db: Session, period: Period, actor: str, reason: str) -> bool:
+    """Un ajuste manual cambia la preliquidación: si ya estaba calculada, se vuelve a ese paso
+    (y se anulan los okays posteriores). Un mes cerrado no se toca."""
+    if period.closed_at is not None:
+        return False
+    st = stage(period, "preliquidacion")
+    if st.status == "pendiente":
+        return False
+    db.add(Approval(period_id=period.id, stage_key="preliquidacion", decision="correccion",
+                    comment=f"Ajuste manual: {reason}", user=actor))
+    reset_from(db, period, "preliquidacion", actor, f"Ajuste manual: {reason}")
+    stage(period, "preliquidacion").message = f"Hay un ajuste manual nuevo ({reason}). Seguí para recalcular."
+    return True
 
 
 def set_paused(db: Session, period: Period, paused: bool, actor: str):
