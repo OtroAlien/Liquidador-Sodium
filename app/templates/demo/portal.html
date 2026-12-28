@@ -1,0 +1,19 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="split">
+<div class="panel" style="border:2px solid var(--border)">
+  <div class="small muted">Lo que ve el cliente · acceso con link seguro + código por mail</div>
+  <h2 style="margin-top:8px">Panadería La Espiga · Documentación de sueldos</h2>
+  <table><thead><tr><th>Período</th><th>Recibos</th><th>Libro</th><th>F.931</th><th>Boletas</th></tr></thead>
+    <tr><td>12/2026</td><td><button class="link">PDF</button></td><td><button class="link">PDF</button></td><td><button class="link">PDF</button></td><td><button class="link">PDF</button></td></tr>
+    <tr><td>11/2026</td><td><button class="link">PDF</button></td><td><button class="link">PDF</button></td><td><button class="link">PDF</button></td><td><button class="link">PDF</button></td></tr>
+    <tr><td>10/2026</td><td><button class="link">PDF</button></td><td><button class="link">PDF</button></td><td><button class="link">PDF</button></td><td><button class="link">PDF</button></td></tr>
+    <tr><td colspan="5" class="muted small">… historial desde 2019</td></tr></table>
+  <p><button disabled>Descargar todo 2026 (ZIP)</button></p></div>
+<div class="panel"><h2>Configuración</h2>
+  <table><tr><td>Portal habilitado</td><td><span class="toggle"></span></td></tr><tr><td>Acceso</td><td>Link personal + código por mail</td></tr>
+    <tr><td>Vigencia del link</td><td>30 días</td></tr><tr><td>Qué se publica</td><td>Solo cierres aprobados</td></tr></table>
+  <h3>Descargas del cliente</h3><div class="log"><div><span class="t">15/12 11:02</span> administracion@laespiga descargó Recibos 03-2024</div></div>
+  <p class="small muted">Menos pedidos de "¿me reenviás los recibos de 2019?".</p></div>
+</div>
+{% endblock %}

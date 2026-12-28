@@ -1,0 +1,17 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="panel">
+  <div class="form-row"><div class="field"><label>Cliente</label><div class="mock-input" style="width:220px">Panadería La Espiga</div></div>
+    <div class="field"><label>Año</label><div class="mock-input" style="width:90px">2019</div></div>
+    <div class="field"><label>Tipo</label><div class="mock-input" style="width:160px">Todos</div></div>
+    <div class="field"><label>Texto</label><div class="mock-input" style="width:220px">Benítez</div></div><button class="primary" disabled>Buscar</button></div>
+</div>
+<div class="panel"><h2>14 resultados · 2019</h2>
+  <table><thead><tr><th>Período</th><th>Documento</th><th>Origen</th><th></th></tr></thead>
+    <tr><td>12/2019</td><td>📄 Recibos 12-2019.pdf · <em>Benítez, Jorge</em> en página 2</td><td>Drive histórico</td><td><button class="link">Abrir</button></td></tr>
+    <tr><td>12/2019</td><td>📄 Libro de sueldos 12-2019.pdf</td><td>Drive histórico</td><td><button class="link">Abrir</button></td></tr>
+    <tr><td>11/2019</td><td>📄 Recibos 11-2019.pdf · <em>Benítez, Jorge</em> en página 2</td><td>Drive histórico</td><td><button class="link">Abrir</button></td></tr>
+    <tr><td>06/2019</td><td>📄 SAC 1er semestre 2019.pdf</td><td>Drive histórico</td><td><button class="link">Abrir</button></td></tr>
+    <tr><td>03/2019</td><td>📗 F.931 03-2019.pdf</td><td>Drive histórico</td><td><button class="link">Abrir</button></td></tr></table>
+  <p class="small muted">Busca en todo lo que guarda el sistema y en el Drive histórico indexado, incluido el texto dentro de los PDF.</p></div>
+{% endblock %}

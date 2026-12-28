@@ -1,0 +1,23 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="cards">
+  <div class="card"><div class="n">SAC</div><div class="l">2° semestre 2026 · vence 18/12</div></div>
+  <div class="card"><div class="n">42</div><div class="l">Empresas con SAC calculado</div></div>
+  <div class="card"><div class="n" style="color:var(--warn)">3</div><div class="l">Con altas o bajas en el semestre</div></div>
+  <div class="card"><div class="n">2</div><div class="l">Liquidaciones finales en curso</div></div>
+</div>
+<div class="panel"><h2>SAC 2° semestre · cálculo por empleado</h2>
+  <table><thead><tr><th>Empresa</th><th>Empleado</th><th class="num">Mejor remuneración del semestre</th><th>Meses trabajados</th><th class="num">SAC</th><th>Control</th></tr></thead>
+    <tr><td>Panadería La Espiga</td><td>Acosta, Lucía</td><td class="num">1.239.000,00 (dic)</td><td>6</td><td class="num">619.500,00</td><td><span class="badge b-ok">OK</span></td></tr>
+    <tr><td>Transportes del Sur</td><td>Fernández, Hugo</td><td class="num">1.678.500,00 (dic)</td><td>6</td><td class="num">839.250,00</td><td><span class="badge b-ok">OK</span></td></tr>
+    <tr><td>Café Plaza</td><td>Aguirre, Martina</td><td class="num">940.000,00 (oct)</td><td>5 (maternidad en dic)</td><td class="num">391.666,67</td><td><span class="badge b-advertencia">Revisar licencia</span></td></tr>
+    <tr><td>Librería Alfa</td><td>Escobar, Iván</td><td class="num">900.000,00 (nov)</td><td>4 (ingreso 01/09)</td><td class="num">300.000,00</td><td><span class="badge b-advertencia">Proporcional</span></td></tr></table></div>
+<div class="split">
+  <div class="panel"><h2>Liquidación final</h2>
+    <table><tr><th>Empleado</th><td>Uriarte, Leandro · Ferretería El Tornillo</td></tr><tr><th>Motivo</th><td>Renuncia · egreso 20/12/2026</td></tr>
+      <tr><th>Incluye</th><td>Días trabajados, SAC proporcional, vacaciones no gozadas</td></tr><tr><th>Estado</th><td><span class="badge b-requiere_aprobacion">Requiere aprobación</span></td></tr></table></div>
+  <div class="panel"><h2>Tipos de período</h2>
+    <table><tr><td>Mensual</td><td>13 etapas, 2 aprobaciones</td></tr><tr><td>SAC (junio y diciembre)</td><td>+ control de mejor remuneración y proporcionales</td></tr>
+      <tr><td>Vacaciones</td><td>+ control de días corridos y plus vacacional</td></tr><tr><td>Liquidación final</td><td>+ indemnizaciones y certificados de trabajo</td></tr></table></div>
+</div>
+{% endblock %}

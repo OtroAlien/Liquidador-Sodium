@@ -1,0 +1,45 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="split">
+<div class="panel">
+  <h2>Documentación del cierre · Panadería La Espiga · 12/2026</h2>
+  <table>
+    <tr><td>📄 Recibos 12-2026.pdf</td><td><span class="badge b-ok">De E-sueldos</span></td></tr>
+    <tr><td>📄 Libro de sueldos 12-2026.pdf</td><td><span class="badge b-ok">De E-sueldos</span></td></tr>
+    <tr><td>📄 F.931 12-2026.pdf</td><td><span class="badge b-ok">De ARCA</span></td></tr>
+    <tr><td>📗 Asiento de sueldos 12-2026.xlsx <span class="chip r">#11</span></td><td><span class="badge b-ok">Generado</span></td></tr>
+    <tr><td>📄 Declaración de conceptos no remunerativos 12-2026.pdf <span class="chip r">#12</span></td><td><span class="badge b-ok">Generado</span></td></tr>
+    <tr><td>📄 Boleta La Estrella 12-2026.pdf</td><td><span class="badge b-ok">Generada</span></td></tr>
+  </table>
+  <h3>Asiento de sueldos</h3>
+  <table><thead><tr><th>Cuenta</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead>
+    <tr><td>Sueldos y jornales</td><td class="num">4.513.450,00</td><td></td></tr>
+    <tr><td>Cargas sociales</td><td class="num">1.083.228,00</td><td></td></tr>
+    <tr><td>Sueldos a pagar</td><td></td><td class="num">3.880.567,00</td></tr>
+    <tr><td>Cargas sociales a pagar</td><td></td><td class="num">1.716.111,00</td></tr></table>
+</div>
+<div>
+<div class="panel">
+  <h2>Correo al cliente <span class="chip r">#14</span> <span class="chip r">#16</span></h2>
+  <table><tr><th>Para</th><td>administracion@laespiga.example</td></tr>
+    <tr><th>Asunto</th><td>Panadería La Espiga - Recibos 12/2026</td></tr>
+    <tr><th>Adjuntos</th><td>6 archivos (2,4 MB)</td></tr></table>
+  <pre class="mail">Buenos días, adjuntamos la documentación correspondiente al período 12/2026. Ante cualquier duda o consulta, estamos a disposición. Saludos.
+
+<strong>Nota del mes:</strong> este mes se aplicó el aumento de la escala de La Estrella (5%) y se liquidó el SAC.</pre>
+  <div class="row"><label style="margin:0"><span class="toggle"></span> Incluir nota del mes</label><span class="small muted">para: todos los clientes de La Estrella</span></div>
+  <p><button class="ok" disabled>Enviar ahora</button> <button disabled>Programar</button></p>
+</div>
+<div class="panel">
+  <h2>Envíos programados <span class="chip r">#15</span></h2>
+  <table><thead><tr><th>Cliente</th><th>Recibos</th><th>Cargas sociales</th><th>Boletas</th></tr></thead>
+    <tr><td>Panadería La Espiga</td><td>día 3</td><td>día 8</td><td>día 10</td></tr>
+    <tr><td>Transportes del Sur</td><td>día 2</td><td>día 8</td><td>día 12</td></tr>
+    <tr><td>Café Plaza</td><td>día 4</td><td>día 9</td><td>—</td></tr></table>
+  <h3>Registro de envíos</h3>
+  <div class="log"><div><span class="t">03/12 08:00</span> <span class="ok">✓</span> Panadería La Espiga - Recibos 11/2026 · 6 adjuntos · entregado</div>
+  <div><span class="t">02/12 08:00</span> <span class="ok">✓</span> Transportes del Sur - Recibos 11/2026 · 7 adjuntos · entregado</div></div>
+</div>
+</div>
+</div>
+{% endblock %}

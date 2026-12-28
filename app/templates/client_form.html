@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ client.name if client else 'Nuevo cliente' }}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% macro f(name, label, value='', help='', req=False, ph='', type='text', mode='') -%}
+<div class="field"><label for="f-{{ name }}" class="{{ 'req' if req }}">{{ label }}</label>
+  <input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value or '' }}" {{ 'required' if req }} {% if ph %}placeholder="{{ ph }}"{% endif %} {% if mode %}inputmode="{{ mode }}"{% endif %} {% if help %}aria-describedby="f-{{ name }}-h"{% endif %}>
+  {% if help %}<span class="help" id="f-{{ name }}-h">{{ help }}</span>{% endif %}</div>
+{%- endmacro %}
+{% macro ta(name, label, value='', help='', ph='') -%}
+<div class="field"><label for="f-{{ name }}">{{ label }}</label>
+  <textarea id="f-{{ name }}" name="{{ name }}" {% if ph %}placeholder="{{ ph }}"{% endif %} {% if help %}aria-describedby="f-{{ name }}-h"{% endif %}>{{ value or '' }}</textarea>
+  {% if help %}<span class="help" id="f-{{ name }}-h">{{ help }}</span>{% endif %}</div>
+{%- endmacro %}
+{% block content %}
+<div class="page-head"><div class="titles">
+  <div class="crumbs"><a href="/clientes">Clientes</a><span>/</span>{% if client %}<a href="/clientes/{{ client.id }}">{{ client.name }}</a><span>/</span><span>Editar</span>{% else %}<span>Nuevo</span>{% endif %}</div>
+  <h1>{{ 'Editar datos de ' ~ client.name if client else 'Nuevo cliente' }}</h1>
+  <p class="sub">Solo el nombre es obligatorio. El resto lo podés completar después.</p></div></div>
+
+<form method="post" action="{{ '/clientes/%d/editar'|format(client.id) if client else '/clientes/nuevo' }}" data-guard>
+<div class="panel">
+  <fieldset>
+    <legend>Datos de la empresa</legend>
+    <p class="small muted">Cómo la vas a identificar en el panel y en los correos.</p>
+    <div class="form-grid">
+      <div class="span-2">{{ f('name', 'Nombre', client.name if client, 'Así aparece en el panel y en el asunto de los correos.', True) }}</div>
+      {{ f('legal_name', 'Razón social', client.legal_name if client) }}
+      {{ f('cuit', 'CUIT', client.cuit if client, '', False, '30-12345678-9', 'text', 'numeric') }}
+      <div class="span-2">{{ f('contact_emails', 'Correos de contacto', client.contact_emails if client, 'Separados por coma. A estos se les arma el correo de cierre.', False, 'rrhh@empresa.com, dueño@empresa.com', 'text', 'email') }}</div>
+      <div class="span-2">{{ f('drive_folder_url', 'Carpeta de Google Drive', client.drive_folder_url if client, 'Pegá el enlace de la carpeta del cliente.', False, 'https://drive.google.com/…', 'text', 'url') }}</div>
+    </div>
+    {{ ta('notes', 'Notas', client.notes if client) }}
+  </fieldset>
+</div>
+
+<div class="panel">
+  <fieldset>
+    <legend>Sistema de liquidación</legend>
+    <p class="small muted">Dónde se liquida esta empresa.</p>
+    <div class="form-grid">
+      <div class="field"><label for="f-payroll_system">Sistema</label><input id="f-payroll_system" name="payroll_system" list="sistemas" value="{{ client.payroll_system if client }}" placeholder="E-sueldos">
+        <datalist id="sistemas"><option value="E-sueldos"></datalist></div>
+      {{ f('payroll_company_code', 'Código de empresa en el sistema', client.payroll_company_code if client) }}
+    </div>
+    {{ ta('payroll_notes', 'Notas de configuración', client.payroll_notes if client) }}
+  </fieldset>
+</div>
+
+<div class="panel">
+  <fieldset>
+    <legend>Correo de cierre</legend>
+    <p class="small muted">Dejalo vacío para usar el formato estándar. Podés usar <span class="mono">{cliente}</span> y <span class="mono">{periodo}</span>.</p>
+    {{ f('email_subject_template', 'Asunto', client.email_subject_template if client, '', False, '{cliente} - Recibos {periodo}') }}
+    {{ ta('email_body_template', 'Mensaje', client.email_body_template if client, '', 'Buenos días, adjuntamos la documentación correspondiente al período {periodo}…') }}
+  </fieldset>
+</div>
+
+<details class="panel fold" {{ 'open' if client and client.novedades_column_map }}>
+  <summary><h2>Columnas de la planilla de novedades</h2><span class="small muted">Opcional</span></summary>
+  <div class="fold-body">
+    <p class="small muted">Completalo solo si la planilla del cliente usa encabezados distintos a los estándar. Escribí el nombre exacto de la columna.</p>
+    {% set cm = client.novedades_column_map if client else {} %}
+    <div class="form-grid">
+    {% for k, lbl in [('legajo','Legajo'),('nombre','Nombre'),('codigo','Código'),('cantidad','Cantidad'),('desde','Desde'),('hasta','Hasta'),('importe','Importe'),('observaciones','Observaciones')] %}
+      {{ f('col_' ~ k, lbl, cm.get(k, ''), '', False, lbl) }}
+    {% endfor %}
+    </div>
+  </div>
+</details>
+
+<div class="form-actions sticky">
+  <button class="primary">{{ 'Guardar cambios' if client else 'Crear cliente' }}</button>
+  <a class="btn ghost" href="{{ '/clientes/%d'|format(client.id) if client else '/clientes' }}">Cancelar</a>
+</div>
+</form>
+{% endblock %}

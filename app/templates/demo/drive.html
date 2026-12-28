@@ -1,0 +1,44 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="split">
+<div class="panel">
+  <div class="row"><h2>Carpeta del estudio en Drive</h2><div class="spacer"></div><span class="badge b-ok">Sincronizado hace 5 min</span></div>
+  <div class="tree">
+📁 Liquidaciones Maru<br>
+&nbsp;&nbsp;📁 <strong>Borrador</strong> <span class="f">← planillas borrador que actualiza el sistema</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;📗 Borrador Transportes del Sur.xlsx <span class="f">· pestañas: Escalas, Códigos, 10-2026, 11-2026, <strong>12-2026 (nueva)</strong></span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;📗 Borrador Farmacia Central.xlsx <span class="f">· pestañas: Escalas, Códigos, 11-2026, 12-2026</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;📗 Borrador Panadería La Espiga.xlsx<br>
+&nbsp;&nbsp;📁 Clientes<br>
+&nbsp;&nbsp;&nbsp;&nbsp;📁 Panadería La Espiga<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📁 2026<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📁 11 - Noviembre <span class="f">· cierre completo (8 archivos)</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📁 <strong>12 - Diciembre</strong> <span class="f">· cierre guardado hoy</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📄 Recibos 12-2026.pdf<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📄 Libro de sueldos 12-2026.pdf<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📄 F931 12-2026.pdf<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📗 Asiento de sueldos 12-2026.xlsx<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📗 Preliquidación 12-2026.xlsx<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📄 Boleta La Estrella 12-2026.pdf<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📁 2025 · 📁 2024 · 📁 2019 …<br>
+&nbsp;&nbsp;&nbsp;&nbsp;📁 Transportes del Sur · 📁 Farmacia Central · …
+  </div>
+</div>
+<div class="panel">
+  <h2>Qué hace el sistema en la planilla borrador</h2>
+  <div class="log">
+    <div><span class="t">09:13</span> <span class="ok">✓</span> Abre "Borrador Transportes del Sur.xlsx" en la carpeta Borrador</div>
+    <div><span class="t">09:13</span> <span class="ok">✓</span> Duplica la pestaña 11-2026 como <strong>12-2026</strong></div>
+    <div><span class="t">09:13</span> <span class="ok">✓</span> Actualiza la pestaña "Escalas" con la escala de Camioneros vigente 12/2026</div>
+    <div><span class="t">09:14</span> <span class="ok">✓</span> Vuelca 5 novedades del mail (legajos 10, 11, 12, 13, 15)</div>
+    <div><span class="t">09:14</span> <span class="ok">✓</span> Recalcula la preliquidación: neto total $ 7.912.430,15</div>
+    <div><span class="t">09:14</span> <span class="ok">✓</span> Guarda una versión anterior en el historial de Drive</div>
+  </div>
+  <h3>Vista previa de la pestaña 12-2026</h3>
+  <table><thead><tr><th>Legajo</th><th>Empleado</th><th>Categoría</th><th class="num">Básico</th><th>Novedad</th><th class="num">Neto</th></tr></thead>
+    <tr><td>10</td><td>Fernández, Hugo</td><td>Chofer 1ra</td><td class="num">1.450.000,00</td><td>HE50 × 12</td><td class="num">1.385.925,00</td></tr>
+    <tr><td>11</td><td>García, Matías</td><td>Chofer 1ra</td><td class="num">1.450.000,00</td><td>HE50 × 8</td><td class="num">1.326.425,00</td></tr>
+    <tr><td>13</td><td>Ibáñez, Raúl</td><td>Peón</td><td class="num">990.000,00</td><td>LSG × 5</td><td class="num">710.325,00</td></tr></table>
+</div>
+</div>
+{% endblock %}

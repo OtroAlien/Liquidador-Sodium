@@ -1,0 +1,45 @@
+{# Componentes de interfaz reutilizables. Importar con: {% import "_ui.html" as ui %} #}
+
+{% macro icon(name, cls="") -%}
+<svg class="{{ cls }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if name == 'home' %}<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/>
+{%- elif name == 'flow' %}<circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h6a4 4 0 0 1 0 8H11a4 4 0 0 0 0 8"/><path d="M17 18h-2"/>
+{%- elif name == 'building' %}<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1"/><path d="M10 21v-3h4v3"/>
+{%- elif name == 'alert' %}<path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>
+{%- elif name == 'log' %}<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>
+{%- elif name == 'inbox' %}<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6Z"/>
+{%- elif name == 'spark' %}<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/>
+{%- elif name == 'map' %}<path d="m9 4-6 2.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5Z"/><path d="M9 4v13.5M15 6.5V20"/>
+{%- elif name == 'search' %}<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+{%- elif name == 'menu' %}<path d="M4 7h16M4 12h16M4 17h16"/>
+{%- elif name == 'plus' %}<path d="M12 5v14M5 12h14"/>
+{%- elif name == 'dots' %}<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>
+{%- elif name == 'upload' %}<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
+{%- elif name == 'download' %}<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
+{%- elif name == 'check' %}<path d="m5 12.5 4.5 4.5L19 7.5"/>
+{%- elif name == 'arrow' %}<path d="M5 12h14M13 6l6 6-6 6"/>
+{%- elif name == 'logout' %}<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>
+{%- elif name == 'calendar' %}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>
+{%- elif name == 'folder' %}<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>
+{%- endif %}</svg>
+{%- endmacro %}
+
+{# Barra de herramientas de una tabla: búsqueda + filtros + contador. #}
+{% macro toolbar(placeholder="Buscar", filters=[]) -%}
+<div class="toolbar" role="search">
+  <div class="search">{{ icon('search') }}<input type="search" data-search placeholder="{{ placeholder }}" aria-label="{{ placeholder }}" autocomplete="off"></div>
+  {% for key, label, options in filters %}
+  <select data-filter="{{ key }}" aria-label="{{ label }}"><option value="">{{ label }}: todos</option>
+    {% for v, t in options %}<option value="{{ v }}">{{ t }}</option>{% endfor %}</select>
+  {% endfor %}
+  <span class="result-count" aria-live="polite"></span>
+</div>
+{%- endmacro %}
+
+{% macro pager() -%}
+<div class="pager" hidden><span class="pg-info"></span><button type="button" class="sm pg-prev">Anterior</button><button type="button" class="sm pg-next">Siguiente</button></div>
+{%- endmacro %}
+
+{% macro empty(title, text="", colspan=1) -%}
+<tr class="empty-row"><td colspan="{{ colspan }}" class="empty"><strong style="display:block;color:var(--text)">{{ title }}</strong>{{ text }}</td></tr>
+{%- endmacro %}

@@ -1,0 +1,32 @@
+{% extends "demo/_layout.html" %}
+{% block heading %}Guardar los adjuntos en las carpetas de la compu{% endblock %}
+{% block demo %}
+<div class="split">
+<div class="panel">
+  <h2>Adjuntos recibidos hoy</h2>
+  <table><thead><tr><th>Mail</th><th>Archivo</th><th>Se guarda en</th></tr></thead>
+    <tr><td>Transportes del Sur</td><td>📗 Novedades_12-2026.xlsx</td><td class="small">Clientes\Transportes del Sur\2026\12 - Diciembre\Novedades</td></tr>
+    <tr><td>Farmacia Central</td><td>📗 novedades dic.xlsx</td><td class="small">Clientes\Farmacia Central\2026\12 - Diciembre\Novedades</td></tr>
+    <tr><td>Café Plaza</td><td>📄 certificado médico.pdf</td><td class="small">Clientes\Café Plaza\2026\12 - Diciembre\Otros</td></tr>
+    <tr><td>Estudio Contable Norte</td><td>📗 Planilla.xlsx</td><td class="small">Clientes\Estudio Contable Norte\2026\12 - Diciembre\Novedades</td></tr></table>
+  <p><button class="primary" disabled>Guardar todo en mis carpetas</button> <button disabled>Descargar ZIP ordenado</button></p>
+  <div class="log"><div><span class="t">09:15</span> <span class="ok">✓</span> 4 archivos guardados en Drive · ya aparecen en la compu (Drive para escritorio)</div></div>
+</div>
+<div class="panel">
+  <h2>Así queda en la compu</h2>
+  <div class="tree">💻 G:\Mi unidad\Liquidaciones Maru<br>
+&nbsp;&nbsp;📁 Clientes<br>
+&nbsp;&nbsp;&nbsp;&nbsp;📁 Transportes del Sur<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📁 2026<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📁 12 - Diciembre<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📁 Novedades <span class="f">← Novedades_12-2026.xlsx</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📁 Liquidación<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📁 Cierre<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📁 Otros</div>
+  <h3>Dos formas</h3>
+  <table><tr><td><strong>Sincronizado</strong></td><td>Con Google Drive para escritorio: el sistema guarda en Drive y la carpeta aparece sola en la compu, siempre ordenada.</td></tr>
+    <tr><td><strong>Descarga</strong></td><td>Un ZIP con las carpetas ya armadas (cliente, año, mes) para copiar donde quiera.</td></tr></table>
+  <p class="small muted">El nombre y la estructura de las carpetas se configuran una vez para que coincidan con las que ya usa Maru.</p>
+</div>
+</div>
+{% endblock %}

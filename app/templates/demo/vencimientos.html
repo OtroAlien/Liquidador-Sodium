@@ -1,0 +1,53 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="split" style="grid-template-columns:3fr 1fr">
+<div class="panel"><h2>Diciembre 2026</h2>
+<div class="cal">
+<div class="h">Lun</div>
+<div class="h">Mar</div>
+<div class="h">Mié</div>
+<div class="h">Jue</div>
+<div class="h">Vie</div>
+<div class="h">Sáb</div>
+<div class="h">Dom</div>
+<div></div>
+<div class="d"><span class="n">1</span><span class="ev grn">Recibos La Espiga</span></div>
+<div class="d"><span class="n">2</span><span class="ev grn">Recibos Transportes</span></div>
+<div class="d"><span class="n">3</span></div>
+<div class="d"><span class="n">4</span></div>
+<div class="d"><span class="n">5</span></div>
+<div class="d"><span class="n">6</span></div>
+<div class="d"><span class="n">7</span><span class="ev amb">SICOSS / F.931 </span></div>
+<div class="d"><span class="n">8</span></div>
+<div class="d"><span class="n">9</span><span class="ev red">Vence F.931 (5 empresas)</span></div>
+<div class="d"><span class="n">10</span><span class="ev amb">Boleta La Estrella</span></div>
+<div class="d"><span class="n">11</span></div>
+<div class="d"><span class="n">12</span><span class="ev amb">Boleta Camioneros</span></div>
+<div class="d"><span class="n">13</span></div>
+<div class="d"><span class="n">14</span></div>
+<div class="d"><span class="n">15</span><span class="ev amb">Boleta Comercio</span><span class="ev amb">Boleta SEFA</span></div>
+<div class="d today"><span class="n">16</span></div>
+<div class="d"><span class="n">17</span></div>
+<div class="d"><span class="n">18</span><span class="ev red">Pago SAC</span></div>
+<div class="d"><span class="n">19</span></div>
+<div class="d"><span class="n">20</span></div>
+<div class="d"><span class="n">21</span></div>
+<div class="d"><span class="n">22</span><span class="ev ">Recordatorio novedades</span></div>
+<div class="d"><span class="n">23</span></div>
+<div class="d"><span class="n">24</span><span class="ev ">Novedades El Tornillo</span></div>
+<div class="d"><span class="n">25</span></div>
+<div class="d"><span class="n">26</span><span class="ev amb">Cierre de novedades</span></div>
+<div class="d"><span class="n">27</span></div>
+<div class="d"><span class="n">28</span></div>
+<div class="d"><span class="n">29</span></div>
+<div class="d"><span class="n">30</span></div>
+<div class="d"><span class="n">31</span></div>
+</div></div>
+<div class="panel"><h2>Próximos 7 días</h2>
+  <table><tr><td><span class="badge b-error">18/12</span></td><td>Pago del SAC · 42 empresas</td></tr>
+  <tr><td><span class="badge b-advertencia">22/12</span></td><td>Recordatorio de novedades</td></tr>
+  <tr><td><span class="badge b-advertencia">26/12</span></td><td>Cierre de recepción de novedades</td></tr></table>
+  <h3>Alertas en el panel</h3><p class="small muted">Cada vencimiento aparece en el panel con 3 días de anticipación, por empresa, y se puede avisar por WhatsApp.</p>
+  <p class="small muted">Las fechas de esta vista son ilustrativas: los vencimientos reales se toman del calendario de ARCA y de cada sindicato.</p></div>
+</div>
+{% endblock %}

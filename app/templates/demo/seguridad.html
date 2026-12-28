@@ -1,0 +1,21 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="split">
+<div class="panel"><h2>Bóveda de credenciales <span class="chip r">#4</span></h2>
+  <p class="small muted">Cifrada. Las claves de ARCA y de los portales sindicales se leen de la planilla borrador una sola vez, se guardan cifradas y el robot las usa sin mostrarlas.</p>
+  <table><thead><tr><th>Empresa</th><th>Sistema</th><th>Usuario</th><th>Clave</th><th>Última vez usada</th></tr></thead>
+    <tr><td>Transportes del Sur</td><td>ARCA</td><td>30-71000002-2</td><td>••••••••••</td><td>Hoy 10:03 por el robot</td></tr>
+    <tr><td>Transportes del Sur</td><td>Portal Camioneros</td><td>tsur_rrhh</td><td>••••••••••</td><td>02/12</td></tr>
+    <tr><td>Farmacia Central</td><td>ARCA</td><td>30-71000003-3</td><td>••••••••••</td><td>01/12</td></tr>
+    <tr><td>Estudio</td><td>E-sueldos</td><td>estudio.maru</td><td>••••••••••</td><td>Hoy 10:01 por el robot</td></tr></table></div>
+<div class="panel"><h2>Protección <span class="chip e">#33</span></h2>
+  <table><tr><td>Segundo factor de acceso (app de autenticación)</td><td><span class="toggle"></span></td></tr>
+    <tr><td>Copia de seguridad diaria cifrada</td><td><span class="badge b-ok">Última: hoy 03:00</span></td></tr>
+    <tr><td>Cierre de sesión por inactividad</td><td>30 min</td></tr>
+    <tr><td>Registro de quién vio qué</td><td><span class="toggle"></span></td></tr></table>
+  <h3>Accesos a datos salariales</h3>
+  <div class="log"><div><span class="t">Hoy 09:41</span> Maru abrió la preliquidación de Transportes del Sur</div>
+    <div><span class="t">Hoy 09:40</span> Maru ingresó (2FA ✓) desde una computadora conocida</div>
+    <div><span class="t">Ayer 18:22</span> Sofi descargó Recibos 11-2026 de Café Plaza</div></div></div>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="panel">
+  <div class="row"><h2>Usuarios</h2><div class="spacer"></div><button class="primary" disabled>Invitar usuario</button></div>
+  <table><thead><tr><th>Usuario</th><th>Rol</th><th>Empresas asignadas</th><th>Puede aprobar</th><th>Segundo factor</th><th>Último acceso</th></tr></thead>
+    <tr><td><strong>Maru</strong></td><td><span class="badge b-ok">Dueña</span></td><td>Todas (60)</td><td>✓ Ambas aprobaciones</td><td>✓</td><td>Hoy 09:40</td></tr>
+    <tr><td><strong>Sofi</strong> (hija)</td><td><span class="badge b-info">Operadora</span></td><td>10: Café Plaza, Librería Alfa, Ferretería El Tornillo +7</td><td>— Prepara y deja listo para aprobar</td><td>✓</td><td>Ayer 18:22</td></tr>
+    <tr><td><strong>Flor</strong></td><td><span class="badge b-pendiente">Soporte</span></td><td>Solo lectura</td><td>—</td><td>✓</td><td>Hoy 17:05</td></tr></table>
+</div>
+<div class="panel"><h2>Permisos por rol</h2>
+  <table><thead><tr><th>Acción</th><th>Dueña</th><th>Operadora</th><th>Soporte</th></tr></thead>
+    <tr><td>Cargar novedades y documentos</td><td>✓</td><td>✓ sus empresas</td><td>—</td></tr>
+    <tr><td>Ejecutar etapas automáticas</td><td>✓</td><td>✓ sus empresas</td><td>—</td></tr>
+    <tr><td>Aprobar liquidación y cargas sociales</td><td>✓</td><td>—</td><td>—</td></tr>
+    <tr><td>Enviar mails a clientes</td><td>✓</td><td>✓ con aprobación</td><td>—</td></tr>
+    <tr><td>Configurar clientes, conceptos y escalas</td><td>✓</td><td>✓</td><td>—</td></tr>
+    <tr><td>Ver registro de auditoría</td><td>✓</td><td>—</td><td>✓</td></tr></table></div>
+{% endblock %}

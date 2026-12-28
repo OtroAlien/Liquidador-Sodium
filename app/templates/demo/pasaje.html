@@ -1,0 +1,27 @@
+{% extends "demo/_layout.html" %}
+{% block heading %}Pasaje de la planilla del cliente a la del sistema{% endblock %}
+{% block demo %}
+<div class="split">
+  <div class="panel"><h2>Hoy, con ChatGPT</h2>
+    <ol class="small" style="line-height:2">
+      <li>Descargar la planilla del mail del cliente</li><li>Abrir ChatGPT y subir las dos planillas</li>
+      <li>Pedirle que complete las novedades</li><li>Revisar a mano que no haya errores de transcripción</li>
+      <li>Copiar el resultado a la planilla de E-sueldos</li></ol>
+    <p><span class="badge b-advertencia">~15 min por empresa · riesgo de errores de transcripción</span></p></div>
+  <div class="panel"><h2>Con el sistema</h2>
+    <ol class="small" style="line-height:2">
+      <li>Llega el mail: el sistema lee la planilla</li><li>Valida legajos, códigos y fechas contra la tabla del cliente</li>
+      <li>Genera la planilla de carga de E-sueldos, idéntica en cada empresa</li></ol>
+    <p><span class="badge b-ok">Automático · sin IA en el medio · trazable</span></p></div>
+</div>
+<div class="panel"><h2>Ejemplo: planilla del cliente → planilla del sistema</h2>
+  <div class="split">
+    <table><thead><tr><th colspan="4">Planilla de Café Plaza (como la manda)</th></tr><tr><th>Empleada/o</th><th>Qué pasó</th><th>Días</th><th>Hs</th></tr></thead>
+      <tr><td>Martina A.</td><td>maternidad todo el mes</td><td>31</td><td></td></tr>
+      <tr><td>Fede Blanco</td><td>horas extras</td><td></td><td>10</td></tr></table>
+    <table><thead><tr><th colspan="4">Planilla de carga E-sueldos (generada)</th></tr><tr><th>Legajo</th><th>Código</th><th class="num">Cant.</th><th>Desde / hasta</th></tr></thead>
+      <tr><td>31</td><td>220 Licencia por maternidad</td><td class="num">31</td><td>01/12 – 31/12</td></tr>
+      <tr><td>32</td><td>300 Horas extra 50%</td><td class="num">10</td><td></td></tr></table>
+  </div>
+</div>
+{% endblock %}

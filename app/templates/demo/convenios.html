@@ -1,0 +1,18 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="panel action-box">
+  <h2>Nueva escala detectada <span class="chip e">#31</span></h2>
+  <p><strong>Comercio · acuerdo vigente desde 01/2027</strong>: aumento del 4,5%, publicado hoy. Afecta a <strong>20 empresas</strong> y 64 empleados.</p>
+  <table><thead><tr><th>Categoría</th><th class="num">12/2026</th><th class="num">01/2027 propuesta</th></tr></thead>
+    <tr><td>Maestranza A</td><td class="num">1.074.300,00</td><td class="num">1.122.643,50</td></tr><tr><td>Administrativo A</td><td class="num">1.083.900,00</td><td class="num">1.132.675,50</td></tr><tr><td>Vendedor A</td><td class="num">1.088.200,00</td><td class="num">1.137.169,00</td></tr></table>
+  <p><button class="ok" disabled>Aprobar y aplicar a las 20 empresas</button> <button disabled>Revisar categorías</button></p>
+</div>
+<div class="panel"><h2>Escalas por convenio <span class="chip r">#24</span></h2>
+  <p class="small muted">Se carga una sola vez por convenio y se aplica a todas las empresas de ese convenio. Cada empresa puede tener excepciones.</p>
+  <table><thead><tr><th>Convenio</th><th>Vigente desde</th><th class="num">Empresas</th><th>Fuente</th><th>Estado</th></tr></thead>
+    <tr><td>Comercio (130/75)</td><td>12/2026</td><td class="num">20</td><td>FAECYS</td><td><span class="badge b-advertencia">Nueva escala 01/2027 para aprobar</span></td></tr>
+    <tr><td>Camioneros (40/89)</td><td>12/2026</td><td class="num">4</td><td>Sindicato</td><td><span class="badge b-ok">Al día</span></td></tr>
+    <tr><td>SEFA</td><td>11/2026</td><td class="num">6</td><td>Sindicato</td><td><span class="badge b-advertencia">Verificar 12/2026</span></td></tr>
+    <tr><td>La Estrella</td><td>12/2026</td><td class="num">3</td><td>Sindicato</td><td><span class="badge b-ok">Al día</span></td></tr>
+    <tr><td>Fuera de convenio</td><td>—</td><td class="num">7</td><td>Por empresa</td><td>—</td></tr></table></div>
+{% endblock %}

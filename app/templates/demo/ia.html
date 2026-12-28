@@ -1,0 +1,36 @@
+{% extends "demo/_layout.html" %}
+{% block demo %}
+<div class="split">
+<div class="panel">
+  <h2>Farmacia Central · 12/2026 · 2 diferencias</h2>
+  <table><thead><tr><th>Legajo</th><th>Concepto</th><th class="num">Preliq.</th><th class="num">E-sueldos</th></tr></thead>
+    <tr class="diff"><td>100 Martínez</td><td>100 Sueldo básico</td><td class="num">1.600.000,00</td><td class="num">1.600.000,50</td></tr>
+    <tr class="diff"><td>102 Ortiz</td><td>300 Horas extra 50%</td><td class="num">29.100,00</td><td class="num">30.550,00</td></tr></table>
+  <h3>Análisis de la IA (con el contexto de liquidaciones de Maru)</h3>
+  <div class="chat">
+    <div class="bubble bot"><strong>Legajo 102, horas extra:</strong> E-sueldos liquidó un 5% más ($ 1.450,00). 29.100 × 1,05 = 30.555, muy cerca del valor de E-sueldos. Esto sugiere que E-sueldos incluye en la base de las horas extra un adicional de alrededor del 5%, como el presentismo, y la preliquidación no.<br><br><strong>Propuesta:</strong> revisar si el concepto 300 de este cliente debe incluir el presentismo en la base. Si es así, actualizar la forma de cálculo en la tabla de conceptos.</div>
+    <div class="bubble bot"><strong>Legajo 100, básico:</strong> $0,50 de diferencia. Probable redondeo distinto de la escala cargada en E-sueldos (1.600.000,50). <strong>Propuesta:</strong> verificar el importe exacto del acuerdo SEFA 12/2026.</div>
+  </div>
+  <div class="flash warn" style="margin-top:10px">La IA solo propone. Ningún cambio se aplica sin tu aprobación.</div>
+  <p><button class="primary" disabled>Aplicar la propuesta (requiere aprobación)</button>
+     <a class="btn" target="_blank" rel="noopener" href="https://chatgpt.com/?q={{ 'Liquidación Farmacia Central 12/2026 (convenio SEFA). Diferencias entre la preliquidación y E-sueldos: legajo 102, horas extra 50% (4 horas): preliquidación 29.100,00 y E-sueldos 30.550,00. Legajo 100, básico: 1.600.000,00 contra 1.600.000,50. ¿Cuál puede ser la causa?'|urlencode }}">Consultar en mi ChatGPT ↗</a></p>
+  <p class="small muted">El botón arma el caso y lo abre en ChatGPT. Ya funciona sin integración.</p>
+</div>
+<div class="panel">
+  <h2>Instructivo que usa la IA <span class="chip r">#19</span></h2>
+  <p class="small muted">Maru puede agregar reglas y particularidades, generales o por cliente. El sistema y la IA las toman como contexto.</p>
+  <div class="tabs" style="margin-bottom:10px"><a class="active">General</a><a>Farmacia Central</a><a>Transportes del Sur</a><a>+ Cliente</a></div>
+  <div class="mock-input" style="min-height:220px;color:var(--text);line-height:1.6">
+    <strong>SEFA</strong> <span class="small muted">(texto de ejemplo)</span><br>
+    • Horas extra: la base incluye el adicional por presentismo.<br>
+    • Aporte solidario 2% sobre remunerativo, cuota de afiliado 1,5%.<br><br>
+    <strong>Farmacia Central</strong><br>
+    • Carla Martínez es directora técnica: lleva adicional por título.<br>
+    • Las novedades llegan el día 25; si no llegan, avisar a Ana del cliente.<br><br>
+    <strong>Vacaciones</strong><br>
+    • Plus vacacional: básico ÷ 25 por día (art. 155 LCT).
+  </div>
+  <p><button disabled>Guardar instructivo</button> <span class="small muted">Última edición: Maru, 12/12/2026</span></p>
+</div>
+</div>
+{% endblock %}
